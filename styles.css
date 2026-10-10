@@ -183,3 +183,26 @@ input[type=radio],input[type=checkbox],.check-label input[type=checkbox],.group-
 input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focus-visible{outline:3px solid #9c7430;outline-offset:2px}
 @media(max-width:700px){#sidebar[inert]{visibility:hidden}}
 @media screen{.attendance-mark{min-width:44px;min-height:44px}}
+
+@media print {
+ body.attendance-printing #attendance-print.task-summary-print{width:259mm;max-width:none;zoom:1!important;margin:0;padding:0}
+ #attendance-print.task-summary-print .task-summary-page{width:259mm;box-sizing:border-box;break-after:page;display:flow-root}
+ #attendance-print.task-summary-print .task-summary-page:last-child{break-after:auto}
+ #attendance-print.task-summary-print .attendance-print-heading{padding-bottom:8px;margin-bottom:8px}
+ #attendance-print.task-summary-print h1{font-size:17px;margin:0 0 5px}
+ #attendance-print.task-summary-print .attendance-print-heading p{margin:3px 0}
+ #attendance-print.task-summary-print .task-summary-legend{font-size:9px;margin:6px 0}
+ #attendance-print.task-summary-print .task-summary-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px}
+ #attendance-print.task-summary-print .task-summary-number{width:4%}
+ #attendance-print.task-summary-print .task-summary-name{width:30%}
+ #attendance-print.task-summary-print .task-summary-table th,#attendance-print.task-summary-print .task-summary-table td{border:1px solid #73868c;padding:4px 3px;font-size:10px;line-height:1.25;text-align:center;overflow-wrap:anywhere;min-width:0}
+ #attendance-print.task-summary-print .task-summary-table tbody th{text-align:left;font-weight:500}
+ #attendance-print.task-summary-print .task-summary-table thead th{background:var(--agenda-soft)!important;color:#111;print-color-adjust:exact}
+ #attendance-print.task-summary-print .task-summary-descriptions{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:10px;font-size:10px;line-height:1.35}
+ #attendance-print.task-summary-print .task-summary-descriptions ol{margin:0;padding-left:24px;min-width:0}
+ #attendance-print.task-summary-print .task-summary-descriptions li{padding:0 0 4px;overflow-wrap:anywhere;break-inside:avoid}
+ #attendance-print.task-summary-print .task-summary-descriptions strong{font-size:10px;text-transform:uppercase}
+ #attendance-print.task-summary-print .task-summary-descriptions span{font-size:9px}
+ #attendance-print.task-summary-print .task-summary-descriptions li div{white-space:pre-wrap}
+ #attendance-print.task-summary-print .attendance-signatures{margin:45px 24px 8px;gap:60px}
+}
