@@ -179,3 +179,7 @@ input[type=radio],input[type=checkbox],.check-label input[type=checkbox],.group-
 @media print{
 #attendance-print .status-A,#attendance-print .attendance-matrix td.status-A,#attendance-print .print-code-legend .status-A{background:#00DF72!important;color:#053C21!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+/* El menú móvil cerrado no debe capturar el teclado; JS gestiona inert. */
+input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focus-visible{outline:3px solid #9c7430;outline-offset:2px}
+@media(max-width:700px){#sidebar[inert]{visibility:hidden}}
+@media screen{.attendance-mark{min-width:44px;min-height:44px}}

@@ -1,14 +1,64 @@
-const CACHE='agenda-digital-v14';const FILES=['/','/index.html','/styles.css','/app.js','/attendance.js','/evaluations.js','/tasks.js','/print.js','/birthdays.js','/dashboard.js','/icon.svg','/manifest.json','/icon-192.png','/icon-512.png'];self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;e.respondWith(caches.match(e.request).then(cached=>cached||fetch(e.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(c=>c.put(e.request,copy))}return response}).catch(()=>e.request.mode==='navigate'?caches.match('/index.html'):Response.error())))});
+// Increment the version when changing the offline shell.
+const CACHE_PREFIX = 'agenda-digital-v';
+const CACHE_NAME = `${CACHE_PREFIX}16`;
+const SCOPE = new URL(self.registration.scope);
+const ASSETS = [
+  'index.html', 'styles.css', 'app.js', 'attendance.js', 'evaluations.js',
+  'tasks.js', 'print.js', 'birthdays.js', 'dashboard.js', 'icon.svg',
+  'manifest.json', 'icon-192.png', 'icon-512.png'
+];
+const assetURLs = new Set(ASSETS.map(path => new URL(path, SCOPE).href));
+const offlineURL = new URL('index.html', SCOPE).href;
 
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(ASSETS.map(path => new URL(path, SCOPE).href)))
+      .then(() => self.skipWaiting())
+  );
+});
 
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys
+        .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+        .map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
 
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
 
+  const isHome = url.pathname === SCOPE.pathname || url.href === offlineURL;
+  if (request.mode === 'navigate') {
+    if (!isHome) return; // Do not serve the agenda for unrelated routes.
+    event.respondWith(
+      fetch(request).then(response => {
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(offlineURL, copy)));
+        }
+        return response;
+      }).catch(() => caches.open(CACHE_NAME)
+        .then(cache => cache.match(offlineURL))
+        .then(cached => cached || Response.error()))
+    );
+    return;
+  }
 
-
-
-
-
-
-
-
-
+  if (url.search || !assetURLs.has(url.href)) return;
+  event.respondWith(
+    caches.open(CACHE_NAME).then(cache => cache.match(request)).then(cached => cached || fetch(request).then(response => {
+      if (response.ok && response.type === 'basic') {
+        const copy = response.clone();
+        event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
+      }
+      return response;
+    }))
+  );
+});
