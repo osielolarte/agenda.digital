@@ -41,3 +41,27 @@ test('rechaza identificador de grupo malicioso y respaldos incompatibles', () =>
   assert.throws(() => restore(candidate), /identificador/i);
   assert.throws(() => restore({ ...backup(), version: 2 }), /compatible/i);
 });
+
+test('rechaza claves reservadas y nombres heredados como identificadores',()=>{
+ for(const key of ['__proto__','constructor','prototype']){
+  const candidate=backup();candidate.students[0].id=key;
+  assert.throws(()=>restore(candidate),/identificador/i);
+  const nested=backup();nested.students[0].extra=JSON.parse(`{"${key}":{}}`);
+  assert.throws(()=>restore(nested),/reservada/i);
+ }
+ const candidate=backup();candidate.students[0].id='alumno\\';
+ assert.throws(()=>restore(candidate),/identificador/i);
+});
+test('rechaza metadatos malformados antes de restaurar',()=>{
+ const candidate=backup();candidate.tasks=[{id:'t',group:'grupo-1',title:'Tarea',done:{},date:{}}];
+ assert.throws(()=>restore(candidate),/tarea/i);
+ const student=backup();student.students[0].birthDate={};
+ assert.throws(()=>restore(student),/alumno/i);
+});
+test('limita la profundidad de respaldos sin impedir texto HTML escapable',()=>{
+ const candidate=backup();let nested=candidate;
+ for(let i=0;i<70;i++){nested.extra={};nested=nested.extra}
+ assert.throws(()=>restore(candidate),/anidado/i);
+ const safe=backup();safe.students[0].name='<img src=x onerror=alert(1)>';
+ assert.equal(restore(safe).students[0].name,safe.students[0].name);
+});

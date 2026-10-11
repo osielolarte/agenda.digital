@@ -4,7 +4,7 @@ Aplicación estática sin servidor ni sincronización. Publica los archivos en l
 
 Los datos de alumnos y familias se guardan en IndexedDB de este navegador. Un respaldo descargado es JSON **sin cifrar**: guárdalo bajo acceso restringido y comprueba periódicamente que puede restaurarse. No incluyas datos reales de alumnos en pruebas o incidencias.
 
-Para ejecutar las pruebas de regresión con Node.js: `node --test backup.test.mjs sw.test.mjs tasks.test.mjs student-report.test.mjs incidents.test.mjs`. Verifican rechazo de identificadores peligrosos al importar, la política de caché/offline y la agrupación y contenido de los concentrados de tareas; no reemplazan pruebas reales de teclado, instalación, actualización y restauración en navegador.
+Para ejecutar las pruebas de regresión con Node.js: `node --test *.test.mjs`. Verifican rechazo de identificadores peligrosos al importar, la política de caché/offline y la agrupación y contenido de los concentrados de tareas; no reemplazan pruebas reales de teclado, instalación, actualización y restauración en navegador.
 
 ## Modo sin conexión
 
@@ -33,3 +33,5 @@ La sección Incidencias aparece después de Tareas. Permite registrar alumno, fe
 La bitácora impresa de incidencias usa recuadros para datos generales, folio, situaciones, hechos, acciones, acuerdos y firmas. Los nombres de tutor, docente y dirección se leen de la Agenda; los demás firmantes se toman de la incidencia. Ajusta la fuente al espacio disponible y conserva todo el contenido en una hoja Carta.
 
 Evaluaciones → Resultados es una vista de consulta sin captura manual de calificaciones. La asistencia y las actividades calificadas vinculadas a criterios actualizan sus resultados automáticamente. Para evaluar exámenes, registra una actividad de tipo Examen en Tareas y vincúlala al criterio correspondiente. Las notas anteriores se conservan.
+
+La revisión de seguridad y sus límites se documentan en [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Los respaldos con claves reservadas, identificadores inseguros o metadatos malformados se rechazan antes de restaurar.
