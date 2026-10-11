@@ -191,11 +191,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
  #attendance-print.task-summary-print .attendance-print-heading{padding-bottom:8px;margin-bottom:8px}
  #attendance-print.task-summary-print h1{font-size:17px;margin:0 0 5px}
  #attendance-print.task-summary-print .attendance-print-heading p{margin:3px 0}
- #attendance-print.task-summary-print .task-summary-legend{font-size:9px;margin:6px 0}
  #attendance-print.task-summary-print .task-summary-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px}
  #attendance-print.task-summary-print .task-summary-number{width:4%}
  #attendance-print.task-summary-print .task-summary-name{width:30%}
- #attendance-print.task-summary-print .task-summary-table th,#attendance-print.task-summary-print .task-summary-table td{border:1px solid #73868c;padding:4px 3px;font-size:10px;line-height:1.25;text-align:center;overflow-wrap:anywhere;min-width:0}
+ #attendance-print.task-summary-print .task-summary-table th,#attendance-print.task-summary-print .task-summary-table td{border:1px solid var(--agenda-border);padding:4px 3px;font-size:10px;line-height:1.25;text-align:center;overflow-wrap:anywhere;min-width:0}
  #attendance-print.task-summary-print .task-summary-table tbody th{text-align:left;font-weight:500}
  #attendance-print.task-summary-print .task-summary-table thead th{background:var(--agenda-soft)!important;color:#111;print-color-adjust:exact}
  #attendance-print.task-summary-print .task-summary-descriptions{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:10px;font-size:10px;line-height:1.35}
@@ -205,4 +204,20 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
  #attendance-print.task-summary-print .task-summary-descriptions span{font-size:9px}
  #attendance-print.task-summary-print .task-summary-descriptions li div{white-space:pre-wrap}
  #attendance-print.task-summary-print .attendance-signatures{margin:45px 24px 8px;gap:60px}
+}
+
+/* Use the active application palette for student lists and task summaries. */
+@media screen{
+ .students-table tbody td,.task-roster tbody td{color:var(--agenda-text)}
+ .students-table thead th,.task-roster thead th{background:var(--agenda-soft)!important;color:var(--agenda-primary)!important;border-color:var(--agenda-border)}
+ .students-table tbody tr:nth-child(odd),.task-roster tbody tr:nth-child(odd){background:#fff}
+ .students-table tbody tr:nth-child(even),.task-roster tbody tr:nth-child(even){background:var(--agenda-row)}
+ .students-table tbody tr:hover,.task-roster tbody tr:hover{background:var(--agenda-soft)}
+}
+@media print{
+ #attendance-print.task-summary-print .attendance-print-heading .task-summary-field{font-size:15px;font-weight:800;color:var(--agenda-primary);margin:5px 0}
+ #attendance-print.task-summary-print .task-summary-table th,#attendance-print.task-summary-print .task-summary-table td{color:var(--agenda-text);border-color:var(--agenda-border);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #attendance-print.task-summary-print .task-summary-table thead th{color:var(--agenda-primary)!important;background:var(--agenda-soft)!important}
+ #attendance-print.task-summary-print .task-summary-table tbody tr:nth-child(odd)>*{background:#fff!important}
+ #attendance-print.task-summary-print .task-summary-table tbody tr:nth-child(even)>*{background:var(--agenda-row)!important}
 }
