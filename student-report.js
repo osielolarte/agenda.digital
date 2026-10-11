@@ -28,12 +28,12 @@ function generalReportView(){
 }
 async function printGeneralStudentReport(){
  flushTaskInputs();await saveQueue;const student=students(true).find(s=>s.id===reportStudentId);if(!student)return;
- $('#attendance-print')?.remove();const print=document.createElement('section');print.id='attendance-print';print.className='general-report-print';print.innerHTML='<style media="print">@page{size:letter portrait;margin:12mm}</style>'+generalStudentReport(student);document.body.appendChild(print);await fitGeneralReportToPage(print);document.body.classList.add('attendance-printing');window.print();
+ $('#attendance-print')?.remove();const print=document.createElement('section');print.id='attendance-print';print.className='general-report-print';print.innerHTML='<style media="print">@page{size:letter portrait;margin:10mm}</style>'+generalStudentReport(student);document.body.appendChild(print);await fitGeneralReportToPage(print);document.body.classList.add('attendance-printing');window.print();
 }
 document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.studentReport){flushTaskInputs();await saveQueue;normalizeTasks(state);reportStudentId=button.dataset.studentReport;navigate('Informe general')}else if(button.hasAttribute('data-general-report-print'))await printGeneralStudentReport()});
 
 async function fitGeneralReportToPage(print){
- const width=191.9,height=255.4,pxPerMm=96/25.4;
+ const width=195.9,height=259.4,pxPerMm=96/25.4;
  const frame=document.createElement('iframe');frame.style.cssText=`position:fixed;left:-10000px;width:${width}mm;height:${height}mm;visibility:hidden`;document.body.appendChild(frame);
  try{
   const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head></head><body class="attendance-printing"></body></html>');doc.close();
@@ -43,8 +43,11 @@ async function fitGeneralReportToPage(print){
   const copy=print.cloneNode(true);doc.body.appendChild(copy);await doc.fonts.ready;
   copy.style.setProperty('--general-report-scale','1');
   const report=copy.querySelector('.general-student-report');
-  const contentHeight=Math.max(report.scrollHeight,report.getBoundingClientRect().height);
-  const scale=Math.min(1,(height*pxPerMm-16)/contentHeight*.95);
+  const availableHeight=height*pxPerMm-8;
+  let low=.01,high=1;
+  // Reflow at each candidate width: the final result fills the printable width.
+  for(let i=0;i<24;i++){const candidate=(low+high)/2;copy.style.setProperty('--general-report-scale',String(candidate));const measured=Math.max(report.scrollHeight*candidate,report.getBoundingClientRect().height);if(measured<=availableHeight)low=candidate;else high=candidate}
+  const scale=low;
   print.style.setProperty('--general-report-scale',String(scale));
  }finally{frame.remove()}
 }
