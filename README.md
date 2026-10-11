@@ -4,7 +4,7 @@ Aplicación estática sin servidor ni sincronización. Publica los archivos en l
 
 Los datos de alumnos y familias se guardan en IndexedDB de este navegador. Un respaldo descargado es JSON **sin cifrar**: guárdalo bajo acceso restringido y comprueba periódicamente que puede restaurarse. No incluyas datos reales de alumnos en pruebas o incidencias.
 
-Para ejecutar las pruebas de regresión con Node.js: `node --test backup.test.mjs sw.test.mjs tasks.test.mjs student-report.test.mjs`. Verifican rechazo de identificadores peligrosos al importar, la política de caché/offline y la agrupación y contenido de los concentrados de tareas; no reemplazan pruebas reales de teclado, instalación, actualización y restauración en navegador.
+Para ejecutar las pruebas de regresión con Node.js: `node --test backup.test.mjs sw.test.mjs tasks.test.mjs student-report.test.mjs incidents.test.mjs`. Verifican rechazo de identificadores peligrosos al importar, la política de caché/offline y la agrupación y contenido de los concentrados de tareas; no reemplazan pruebas reales de teclado, instalación, actualización y restauración en navegador.
 
 ## Modo sin conexión
 
@@ -25,3 +25,7 @@ La impresión usa papel carta horizontal. Las descripciones muestran título, fe
 En Alumnos, el botón «Informe general» de cada fila abre una vista con los datos del alumno, calificaciones globales por periodo y campo formativo, asistencia, tareas y evidencias. Los promedios reutilizan los cálculos de Evaluaciones; los datos pendientes se muestran como guiones. Usa «Imprimir o guardar PDF» para imprimir en carta vertical. El contenido se ajusta automáticamente a una sola hoja, incluidas las firmas al final del informe.
 
 Todos los formatos de impresión usan papel Carta con márgenes de 10 mm: informe del alumno y cumpleaños en vertical; asistencia, evaluaciones y concentrados de tareas en horizontal. El informe del alumno redistribuye su contenido al ancho imprimible y ajusta su escala para conservar las firmas en una sola hoja.
+
+## Incidencias
+
+La sección Incidencias aparece después de Tareas. Permite registrar alumno, fecha, hora, estado, situaciones, hechos, acciones, acuerdos, testigos y notas de seguimiento. Cada registro recibe un folio consecutivo por grupo al guardar; los folios liberados se reutilizan. Puedes filtrar por alumno y estado, editar, eliminar e imprimir en Carta vertical con firmas de docente, tutor y otros firmantes (un nombre por línea). Las incidencias se almacenan en IndexedDB y se incluyen en los respaldos.
