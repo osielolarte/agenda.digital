@@ -28,6 +28,22 @@ function generalReportView(){
 }
 async function printGeneralStudentReport(){
  flushTaskInputs();await saveQueue;const student=students(true).find(s=>s.id===reportStudentId);if(!student)return;
- $('#attendance-print')?.remove();const print=document.createElement('section');print.id='attendance-print';print.className='general-report-print';print.innerHTML='<style media="print">@page{size:letter portrait;margin:12mm}</style>'+generalStudentReport(student);document.body.appendChild(print);await document.fonts.ready;document.body.classList.add('attendance-printing');window.print();
+ $('#attendance-print')?.remove();const print=document.createElement('section');print.id='attendance-print';print.className='general-report-print';print.innerHTML='<style media="print">@page{size:letter portrait;margin:12mm}</style>'+generalStudentReport(student);document.body.appendChild(print);await fitGeneralReportToPage(print);document.body.classList.add('attendance-printing');window.print();
 }
 document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.studentReport){flushTaskInputs();await saveQueue;normalizeTasks(state);reportStudentId=button.dataset.studentReport;navigate('Informe general')}else if(button.hasAttribute('data-general-report-print'))await printGeneralStudentReport()});
+
+async function fitGeneralReportToPage(print){
+ const width=191.9,height=255.4,pxPerMm=96/25.4;
+ const frame=document.createElement('iframe');frame.style.cssText=`position:fixed;left:-10000px;width:${width}mm;height:${height}mm;visibility:hidden`;document.body.appendChild(frame);
+ try{
+  const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head></head><body class="attendance-printing"></body></html>');doc.close();
+  doc.documentElement.dataset.theme=document.documentElement.dataset.theme||'blue';
+  let rules='';for(const sheet of document.styleSheets){try{for(const rule of sheet.cssRules){rules+=rule.cssText+'\n';if(rule.type===CSSRule.MEDIA_RULE&&rule.conditionText.includes('print'))rules+=Array.from(rule.cssRules).map(r=>r.cssText).join('\n')+'\n'}}catch{}}
+  const style=doc.createElement('style');style.textContent=rules;doc.head.appendChild(style);
+  const copy=print.cloneNode(true);doc.body.appendChild(copy);await doc.fonts.ready;
+  copy.style.setProperty('--general-report-scale','1');
+  const report=copy.querySelector('.general-student-report');
+  const scale=Math.min(1,(height*pxPerMm-8)/Math.max(report.scrollHeight,report.getBoundingClientRect().height)*.97);
+  print.style.setProperty('--general-report-scale',String(scale));
+ }finally{frame.remove()}
+}

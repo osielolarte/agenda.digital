@@ -22,4 +22,4 @@ La impresión usa papel carta horizontal. Las descripciones muestran título, fe
 
 ## Informe general del alumno
 
-En Alumnos, el botón «Informe general» de cada fila abre una vista con los datos del alumno, calificaciones globales por periodo y campo formativo, asistencia, tareas y evidencias. Los promedios reutilizan los cálculos de Evaluaciones; los datos pendientes se muestran como guiones. Usa «Imprimir o guardar PDF» para imprimir en carta vertical. Las firmas aparecen al final del informe.
+En Alumnos, el botón «Informe general» de cada fila abre una vista con los datos del alumno, calificaciones globales por periodo y campo formativo, asistencia, tareas y evidencias. Los promedios reutilizan los cálculos de Evaluaciones; los datos pendientes se muestran como guiones. Usa «Imprimir o guardar PDF» para imprimir en carta vertical. El contenido se ajusta automáticamente a una sola hoja, incluidas las firmas al final del informe.
