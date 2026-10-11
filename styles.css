@@ -244,3 +244,22 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
  #attendance-print.general-report-print .general-report-identity dl{font-size:10px}
  #attendance-print.general-report-print .attendance-signatures{break-inside:avoid;margin:48px 20px 8px}
 }
+
+/* Keep report tables consistent without splitting header words. */
+.general-student-report .general-report-table{table-layout:fixed;min-width:720px}
+.general-student-report .general-report-table th,.general-student-report .general-report-table td{border:1px solid var(--agenda-border);line-height:1.4;vertical-align:middle}
+.general-student-report .general-report-table th{letter-spacing:0;text-transform:none;overflow-wrap:normal;word-break:normal;hyphens:none}
+.general-student-report .general-report-table thead th{font-size:12px;font-weight:700;background:var(--agenda-soft)}
+.general-student-report .general-report-table tbody th{background:transparent}
+.general-student-report .general-report-table tbody tr:nth-child(odd)>*{background:#fff}
+.general-student-report .general-report-table tbody tr:nth-child(even)>*{background:var(--agenda-row)}
+.general-student-report .general-report-table tbody td{white-space:nowrap}
+.general-student-report .general-report-table tfoot th,.general-student-report .general-report-table tfoot td{background:var(--agenda-soft);font-weight:700}
+@media print{
+ #attendance-print.general-report-print .general-report-table{min-width:0;table-layout:fixed}
+ #attendance-print.general-report-print .general-report-table th,#attendance-print.general-report-print .general-report-table td{border:1px solid var(--agenda-border)!important;font-size:9px;letter-spacing:0;text-transform:none;line-height:1.4}
+ #attendance-print.general-report-print .general-report-table th{overflow-wrap:normal;word-break:normal}
+}
+@media print{
+ #attendance-print.general-report-print header.general-report-heading{display:flex!important}
+}
