@@ -43,7 +43,8 @@ async function fitGeneralReportToPage(print){
   const copy=print.cloneNode(true);doc.body.appendChild(copy);await doc.fonts.ready;
   copy.style.setProperty('--general-report-scale','1');
   const report=copy.querySelector('.general-student-report');
-  const scale=Math.min(1,(height*pxPerMm-8)/Math.max(report.scrollHeight,report.getBoundingClientRect().height)*.97);
+  const contentHeight=Math.max(report.scrollHeight,report.getBoundingClientRect().height);
+  const scale=Math.min(1,(height*pxPerMm-16)/contentHeight*.95);
   print.style.setProperty('--general-report-scale',String(scale));
  }finally{frame.remove()}
 }

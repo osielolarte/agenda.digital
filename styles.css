@@ -265,6 +265,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
 }
 
 @media print{
- body.attendance-printing #attendance-print.general-report-print{width:calc(191.9mm / var(--general-report-scale,1));max-width:none;zoom:var(--general-report-scale,1)!important;margin:0;padding:0}
- #attendance-print.general-report-print .general-student-report{break-inside:avoid}
+ body.attendance-printing #attendance-print.general-report-print{position:relative;width:191.9mm;height:254mm;overflow:hidden;max-width:none;zoom:1!important;margin:0;padding:0;break-inside:avoid;page-break-inside:avoid}
+ #attendance-print.general-report-print .general-student-report{position:absolute;top:0;left:0;width:191.9mm;display:flow-root;transform:scale(var(--general-report-scale,1));transform-origin:top left;break-inside:auto}
 }
