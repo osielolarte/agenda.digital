@@ -4,7 +4,7 @@ Aplicación estática sin servidor ni sincronización. Publica los archivos en l
 
 Los datos de alumnos y familias se guardan en IndexedDB de este navegador. Un respaldo descargado es JSON **sin cifrar**: guárdalo bajo acceso restringido y comprueba periódicamente que puede restaurarse. No incluyas datos reales de alumnos en pruebas o incidencias.
 
-Para ejecutar las pruebas de regresión con Node.js: `node --test backup.test.mjs sw.test.mjs tasks.test.mjs`. Verifican rechazo de identificadores peligrosos al importar, la política de caché/offline y la agrupación y contenido de los concentrados de tareas; no reemplazan pruebas reales de teclado, instalación, actualización y restauración en navegador.
+Para ejecutar las pruebas de regresión con Node.js: `node --test backup.test.mjs sw.test.mjs tasks.test.mjs student-report.test.mjs`. Verifican rechazo de identificadores peligrosos al importar, la política de caché/offline y la agrupación y contenido de los concentrados de tareas; no reemplazan pruebas reales de teclado, instalación, actualización y restauración en navegador.
 
 ## Modo sin conexión
 
@@ -19,3 +19,7 @@ Al publicar cambios en el shell, incrementa el número de `CACHE_NAME` en `sw.js
 En Tareas, usa «Imprimir actividades en clase» o «Imprimir tareas» para generar cada concentrado por separado. Se respetan los filtros de periodo y área (campo formativo). Cada campo se imprime en lotes de hasta 15 elementos, ordenados por fecha, con identificadores numéricos que enlazan la tabla con las descripciones. Las celdas muestran la calificación registrada o, si no existe, el estado de entrega.
 
 La impresión usa papel carta horizontal. Las descripciones muestran título, fecha e indicaciones en dos columnas (8 y 7 para un lote completo). Se colocan debajo de la tabla cuando caben; de lo contrario, en hojas adicionales. Los grupos grandes continúan en otras hojas con el encabezado de la tabla. Las firmas aparecen únicamente al final del concentrado.
+
+## Informe general del alumno
+
+En Alumnos, el botón «Informe general» de cada fila abre una vista con los datos del alumno, calificaciones por periodo y campo formativo, criterios y ponderaciones configurados en Evaluaciones, asistencia, tareas y evidencias. Los promedios reutilizan los cálculos de Evaluaciones; los datos pendientes se muestran como guiones. Usa «Imprimir o guardar PDF» para imprimir en carta vertical. Las firmas aparecen al final del informe.
