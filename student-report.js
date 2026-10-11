@@ -44,6 +44,11 @@ async function fitGeneralReportToPage(print){
   copy.style.setProperty('--general-report-scale','1');
   const report=copy.querySelector('.general-student-report');
   const availableHeight=height*pxPerMm-8;
+  if(print.classList.contains('incident-report-print')){
+   let fontLow=10,fontHigh=15;
+   for(let i=0;i<18;i++){const font=(fontLow+fontHigh)/2;copy.style.setProperty('--incident-font-size',font+'px');if(report.scrollHeight<=availableHeight)fontLow=font;else fontHigh=font}
+   copy.style.setProperty('--incident-font-size',fontLow+'px');print.style.setProperty('--incident-font-size',fontLow+'px');
+  }
   let low=.01,high=1;
   // Reflow at each candidate width: the final result fills the printable width.
   for(let i=0;i<24;i++){const candidate=(low+high)/2;copy.style.setProperty('--general-report-scale',String(candidate));const measured=Math.max(report.scrollHeight*candidate,report.getBoundingClientRect().height);if(measured<=availableHeight)low=candidate;else high=candidate}

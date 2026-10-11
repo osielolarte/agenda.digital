@@ -29,3 +29,5 @@ Todos los formatos de impresión usan papel Carta con márgenes de 10 mm: inform
 ## Incidencias
 
 La sección Incidencias aparece después de Tareas. Permite registrar alumno, fecha, hora, estado, situaciones, hechos, acciones, acuerdos, testigos y notas de seguimiento. Cada registro recibe un folio consecutivo por grupo al guardar; los folios liberados se reutilizan. Puedes filtrar por alumno y estado, editar, eliminar e imprimir en Carta vertical con firmas de docente, tutor y otros firmantes (un nombre por línea). Las incidencias se almacenan en IndexedDB y se incluyen en los respaldos.
+
+La bitácora impresa de incidencias usa recuadros para datos generales, folio, situaciones, hechos, acciones, acuerdos y firmas. Los nombres de tutor, docente y dirección se leen de la Agenda; los demás firmantes se toman de la incidencia. Ajusta la fuente al espacio disponible y conserva todo el contenido en una hoja Carta.
