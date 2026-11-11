@@ -23,3 +23,15 @@ test('protege edición, eliminación y nuevas actividades en periodos cerrados',
  assert.doesNotThrow(()=>c.protectClosedTasks(c.state,structuredClone(c.state)));
 });
 test('rechaza cierres malformados en respaldos',()=>{const c=context();c.group().assessment.periods[0].closure={date:'2026-11-13',criteria:[],areas:[{student:'s',area:'a',result:{value:'9'}}]};assert.throws(()=>c.validateAssessment(c.group()),/Cierre/)});
+
+test('concentrado conserva promedio del periodo con un decimal y campos enteros',()=>{
+ const c=context();c.students=()=>[{id:'s',name:'Ana',listNumber:1}];c.esc=v=>String(v??'');
+ vm.runInContext("evaluationSummary='p'",c);
+ let html=c.summaryTable();
+ assert.match(html,/<td><strong class="">10<\/strong><\/td><td><strong class="">9.5<\/strong><\/td>/);
+ assert.match(html,/<tfoot>.*<td><strong class="">9.5<\/strong><\/td><\/tr><\/tfoot>/);
+ c.group().assessment.cells[0].value=0;assert.match(c.summaryTable(),/>0.0<\/strong>/);
+ c.group().assessment.cells=[];assert.match(c.summaryTable(),/<td>—<\/td><td>—<\/td>/);
+ c.group().assessment.cells=[{student:'s',period:'p',area:'a',criterion:'c',value:9.5}];
+ vm.runInContext("evaluationSummary='all'",c);html=c.summaryTable();assert.match(html,/>9.5<\/strong>/);
+});
