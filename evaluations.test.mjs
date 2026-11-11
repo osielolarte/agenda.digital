@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+function context(){
+ const g={id:'g',pass:6,assessment:{version:1,periods:[{id:'p',name:'I',start:'2026-08-31',end:'2026-11-13'}],areas:[{id:'a',name:'Lenguajes',color:'#29624f',criteria:[{id:'c',name:'Tareas',weight:100}]}],cells:[{student:'s',period:'p',area:'a',criterion:'c',value:9.5}],scales:{}}};
+ const c=vm.createContext({group:()=>g,state:{active:'g',groups:[g],tasks:[]},document:{addEventListener(){}},linkedTasks:()=>[],structuredClone});
+ vm.runInContext(fs.readFileSync(new URL('./evaluations.js',import.meta.url),'utf8'),c);return c;
+}
+test('concentrado redondea al entero, conserva vacíos y pinta según nota redondeada',()=>{
+ const c=context();for(const [v,result] of [[0,'0'],[6.4,'6'],[6.5,'7'],[9.4,'9'],[9.5,'10'],[10,'10'],[null,'—'],[undefined,'—']])assert.equal(c.summaryGradeDisplay(v).replace(/<[^>]*>/g,''),result);
+ assert.doesNotMatch(c.summaryGradeDisplay(5.5),/grade-failing/);assert.match(c.summaryGradeDisplay(5.4),/grade-failing/);
+});
+test('cierre conserva resultados aunque cambien las notas de origen y permite recalcular al reabrir',()=>{
+ const c=context(),p=c.group().assessment.periods[0];assert.equal(c.weightedArea('s','p','a').value,9.5);
+ p.closure={date:'2026-11-13',criteria:[{student:'s',area:'a',criterion:'c',value:9.5}],areas:[{student:'s',area:'a',result:{value:9.5,filled:1,complete:true}}]};c.group().assessment.cells[0].value=2;
+ assert.equal(c.criterionValue('s','p','a','c'),9.5);assert.equal(c.periodAverage('s','p'),9.5);c.validateAssessment(c.group());
+ delete p.closure;assert.equal(c.periodAverage('s','p'),2);
+});
+test('protege edición, eliminación y nuevas actividades en periodos cerrados',()=>{
+ const c=context();c.group().assessment.periods[0].closure={};c.state.tasks=[{id:'t',group:'g',periodId:'p',grades:{s:8}}];
+ for(const update of [s=>s.tasks[0].grades.s=9,s=>s.tasks=[],s=>s.tasks.push({id:'new',group:'g',periodId:'p'})]){const next=structuredClone(c.state);update(next);assert.throws(()=>c.protectClosedTasks(c.state,next),/Reabre|cerrado/);}
+ assert.doesNotThrow(()=>c.protectClosedTasks(c.state,structuredClone(c.state)));
+});
+test('rechaza cierres malformados en respaldos',()=>{const c=context();c.group().assessment.periods[0].closure={date:'2026-11-13',criteria:[],areas:[{student:'s',area:'a',result:{value:'9'}}]};assert.throws(()=>c.validateAssessment(c.group()),/Cierre/)});
