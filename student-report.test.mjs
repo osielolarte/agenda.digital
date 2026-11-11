@@ -21,7 +21,7 @@ test('cumplimiento separa tareas de evidencias y conserva pendientes y totales d
  assert.deepEqual(Array.from(c.reportTaskCounts('s',{id:'vacío'},true)),[0,0,0,0,0,'—']);
 });
 
-test('informe redondea campos y promedios al entero, conserva ceros, vacíos y notas provisionales',()=>{
+test('informe redondea campos y mantiene promedios con un decimal, ceros, vacíos y notas provisionales',()=>{
  const c=reportContext();
  Object.assign(c,{
   group:()=>({name:'4 A',year:'2026-2027'}),
@@ -32,8 +32,8 @@ test('informe redondea campos y promedios al entero, conserva ceros, vacíos y n
   esc:value=>String(value??'')
  });
  const html=c.generalStudentReport({id:'s',name:'Ana'});
- assert.match(html,/<th scope="row">Primer periodo<\/th><td>9<\/td><td>10\*<\/td><td>0<\/td><td>—<\/td><td>6<\/td>/);
- assert.match(html,/<th colspan="5">Promedio general<\/th><td>7<\/td>/);
+ assert.match(html,/<th scope="row">Primer periodo<\/th><td>9<\/td><td>10\*<\/td><td>0<\/td><td>—<\/td><td>6.3<\/td>/);
+ assert.match(html,/<th colspan="5">Promedio general<\/th><td>6.5<\/td>/);
  assert.match(html,/\* Promedio provisional/);
  // The printed report uses this same renderer.
  const source=fs.readFileSync(new URL('./student-report.js',import.meta.url),'utf8');
