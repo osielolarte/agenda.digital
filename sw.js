@@ -1,6 +1,6 @@
 // Increment the version when changing the offline shell.
 const CACHE_PREFIX = 'agenda-digital-v';
-const CACHE_NAME = `${CACHE_PREFIX}31`;
+const CACHE_NAME = `${CACHE_PREFIX}32`;
 const SCOPE = new URL(self.registration.scope);
 const ASSETS = [
   'index.html', 'styles.css', 'app.js', 'attendance.js', 'evaluations.js',

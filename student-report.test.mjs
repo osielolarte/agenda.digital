@@ -20,3 +20,22 @@ test('cumplimiento separa tareas de evidencias y conserva pendientes y totales d
  assert.deepEqual(Array.from(c.reportTaskCounts('s',null,true)),[3,1,1,1,0,'33%']);
  assert.deepEqual(Array.from(c.reportTaskCounts('s',{id:'vacío'},true)),[0,0,0,0,0,'—']);
 });
+
+test('informe redondea campos y promedios al entero, conserva ceros, vacíos y notas provisionales',()=>{
+ const c=reportContext();
+ Object.assign(c,{
+  group:()=>({name:'4 A',year:'2026-2027'}),
+  assessment:()=>({periods:[{id:'p',name:'Primer periodo'}],areas:[{id:'a',name:'Lenguajes'},{id:'b',name:'Saberes'},{id:'c',name:'Ética'},{id:'d',name:'Comunitario'}]}),
+  weightedArea:(_student,_period,area)=>({a:{value:9.4,complete:true},b:{value:9.5,complete:false},c:{value:0,complete:true}}[area]),
+  periodAverage:()=>6.3,
+  generalAverage:()=>6.5,
+  esc:value=>String(value??'')
+ });
+ const html=c.generalStudentReport({id:'s',name:'Ana'});
+ assert.match(html,/<th scope="row">Primer periodo<\/th><td>9<\/td><td>10\*<\/td><td>0<\/td><td>—<\/td><td>6<\/td>/);
+ assert.match(html,/<th colspan="5">Promedio general<\/th><td>7<\/td>/);
+ assert.match(html,/\* Promedio provisional/);
+ // The printed report uses this same renderer.
+ const source=fs.readFileSync(new URL('./student-report.js',import.meta.url),'utf8');
+ assert.match(source,/print.innerHTML=.*generalStudentReport\(student\)/);
+});

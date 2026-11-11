@@ -15,7 +15,7 @@ function reportTable(headers,rows,footer=''){
  return `<div class="general-report-table-wrap"><table class="general-report-table"><colgroup><col style="width:18%">${headers.slice(1).map(()=>`<col style="width:${82/(headers.length-1)}%">`).join('')}</colgroup><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr><th scope="row">${esc(row[0])}</th>${row.slice(1).map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>${footer}</table></div>`;
 }
 function generalStudentReport(student){
- const g=group(),config=assessment(),number=value=>value===undefined||value===null?'—':Number(value).toFixed(1),periods=config.periods;
+ const g=group(),config=assessment(),number=value=>value===undefined||value===null?'—':String(Math.round(Number(value))),periods=config.periods;
  const summary=periods.map(p=>[p.name,...config.areas.map(a=>{const result=weightedArea(student.id,p.id,a.id);return number(result?.value)+(result&&!result.complete?'*':'')}),number(periodAverage(student.id,p.id))]);
  const section=(title,html)=>`<section class="general-report-section"><h2>${esc(title)}</h2>${html}</section>`;
  const stats=(title,headers,fn)=>section(title,reportTable(['Periodo',...headers],[...periods.map(p=>[p.name,...fn(p)]),['Ciclo completo',...fn(null)]]));
