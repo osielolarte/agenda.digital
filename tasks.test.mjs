@@ -43,3 +43,12 @@ test('tabla conserva ceros y distingue notas, entregas y datos sin registro',()=
  assert.match(html,/<td>0<\/td><td>E<\/td><td>—<\/td>/);
  assert.match(html,/Ana &lt;uno&gt;/);
 });
+
+test('criterio automático respeta tipo, área, acentos y criterios específicos',()=>{
+ const c=context([]),criteria=[{id:'attendance',name:'Asistencia y participación'},{id:'work',name:'Trabajo en clase y evidencias'},{id:'home',name:'Tareas'},{id:'exam',name:'Evaluación del periodo'}];
+ c.assessment=()=>({areas:[{id:'a',criteria},{id:'b',criteria:[{id:'other-exam',name:'Exámenes'}]}]});
+ for(const [kind,id] of [['Tarea','home'],['Examen','exam'],['Actividad en clase','work'],['Proyecto','work'],['Exposición','work'],['Participación','work'],['Otro','work']])assert.equal(c.automaticTaskCriterion('a',kind)?.id,id);
+ criteria.push({id:'project',name:'Proyectos'});assert.equal(c.automaticTaskCriterion('a','Proyecto').id,'project');
+ assert.equal(c.automaticTaskCriterion('b','Examen').id,'other-exam');assert.equal(c.automaticTaskCriterion('b','Tarea'),undefined);
+ assert.equal(c.automaticTaskCriterion('missing','Tarea'),undefined);
+});
