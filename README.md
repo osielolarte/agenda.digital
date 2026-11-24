@@ -1,10 +1,42 @@
 # Agenda Digital
 
-Aplicación estática sin servidor ni sincronización. Publica los archivos en la raíz de un origen HTTPS (por ejemplo Vercel), o sirve la carpeta localmente durante el desarrollo. No uses `file://`: IndexedDB y service workers requieren un origen adecuado.
+Aplicación web que guarda la Agenda en el navegador y permite sincronizarla con Google Drive. Sirve los archivos en la raíz de un origen HTTPS o en `localhost` para desarrollo. La sincronización usa una función de Vercel para iniciar y renovar la sesión de Google.
 
-Los datos de alumnos y familias se guardan en IndexedDB de este navegador. Los nuevos respaldos son archivos JSON **cifrados con contraseña**. Los JSON anteriores no están cifrados. Conserva la contraseña en un gestor y comprueba periódicamente que los archivos pueden restaurarse. No incluyas datos reales de alumnos en pruebas o incidencias.
+Los datos de alumnos y familias se guardan en IndexedDB de este navegador. Si activas la sincronización, los cambios se cifran en el navegador antes de enviarse a Drive. Los nuevos respaldos son archivos JSON **cifrados con contraseña**. Los JSON anteriores no están cifrados. Conserva las contraseñas en un gestor y comprueba periódicamente que los archivos puedan restaurarse. Usa datos ficticios en pruebas e incidencias.
 
-Para ejecutar las pruebas de regresión con Node.js: `node --test *.test.mjs`. Verifican rechazo de identificadores peligrosos al importar, la política de caché/offline y la agrupación y contenido de los concentrados de tareas; no reemplazan pruebas reales de teclado, instalación, actualización y restauración en navegador.
+Ejecuta las pruebas de regresión con `node --test *.test.mjs`. Cubren el cifrado y los reintentos de Drive, la renovación de la sesión, la combinación de cambios y los conflictos, los respaldos, el modo sin conexión y las funciones de captura e impresión.
+
+## Sincronización con Google Drive
+
+1. En la computadora que ya tiene tu Agenda, abre **Sincronización** y elige **Conectar con Google Drive**. Autoriza la cuenta que usarás en ambas computadoras.
+2. Elige **Configurar contraseña**. Asigna un nombre a esta computadora, por ejemplo «Casa», y crea una contraseña de sincronización de al menos 12 caracteres. Espera hasta ver **Drive · Al día**.
+3. Abre la misma versión de la Agenda en la segunda computadora. Conecta la misma cuenta de Google, ponle un nombre distinto al equipo y escribe la misma contraseña. Si allí ya hay registros, se combinan por identificador y las versiones que difieran quedan por revisar.
+4. Al trabajar sin internet, puedes editar y cerrar la Agenda. Al abrirla con conexión o recuperar la red, se reanuda la sincronización. También puedes elegir **Sincronizar ahora**.
+5. Si ambas computadoras cambian un mismo registro antes de intercambiar los cambios, abre **Sincronización → Cambios por revisar**. Compara las versiones y conserva una. La elección se guarda en ese navegador y se envía a la otra computadora al sincronizar. Eliminar un registro también se sincroniza.
+
+El navegador guarda una clave de cifrado no exportable para poder sincronizar al abrir la Agenda. La contraseña de sincronización es independiente de la contraseña de un respaldo. La copia de trabajo permanece en IndexedDB y Drive conserva las revisiones cifradas en el espacio privado de la aplicación. La elección de un conflicto cambia la versión visible en las dos computadoras. La función de autenticación gestiona la sesión de Google y el navegador intercambia los cambios cifrados directamente con Drive.
+
+### Configurar una prueba con Google
+
+1. Usa un proyecto de prueba de [Google Cloud](https://console.cloud.google.com/). Habilita la Google Drive API, configura el consentimiento OAuth con el alcance `https://www.googleapis.com/auth/drive.appdata` y agrega tu cuenta a los usuarios de prueba si la aplicación OAuth es externa.
+2. Crea un cliente OAuth de tipo **Aplicación web**. Registra `http://localhost:3000/api/drive-auth` como URI de redirección autorizada para una prueba local. Para un entorno de vista previa privado, registra la ruta `/api/drive-auth` en su dominio HTTPS estable y usa el mismo proyecto OAuth en ambas computadoras.
+3. Usa estas variables en el entorno de desarrollo o en la vista previa.
+
+   | Variable | Valor |
+   | --- | --- |
+   | `GOOGLE_CLIENT_ID` | ID del cliente OAuth web |
+   | `GOOGLE_CLIENT_SECRET` | Secreto del cliente OAuth |
+   | `DRIVE_ORIGIN` | `http://localhost:3000` o el origen HTTPS de la vista previa, sin barra final |
+   | `DRIVE_SESSION_SECRET` | 32 bytes aleatorios en hexadecimal. Genera el valor con `openssl rand -hex 32` |
+
+4. Para la prueba local ejecuta `npx vercel dev --listen 3000`. Abre `http://localhost:3000` en dos perfiles de navegador. En uno crea un grupo y un alumno ficticios, vincula ambos perfiles y comprueba que el segundo reciba el alumno.
+5. Pon los dos perfiles sin conexión, edita las notas del mismo alumno con textos distintos y recarga para verificar que se guardaron. Activa la conexión y vuelve a abrir la Agenda. Comprueba que la sección **Sincronización** muestre las dos notas. Elige una y verifica que aparezca en ambos perfiles. Haz también cambios en registros distintos y confirma que ambos se conservan.
+
+Google emite tokens de renovación que caducan a los siete días para aplicaciones OAuth externas en estado de prueba. En ese caso la Agenda solicita volver a conectar la cuenta y conserva los cambios locales pendientes. [Documentación de OAuth de Google](https://developers.google.com/identity/protocols/oauth2#expiration).
+
+### Activar Drive en producción
+
+Habilita la Google Drive API y registra la URI de producción con el origen público de la Agenda seguido de `/api/drive-auth`. Configura las mismas cuatro variables en el entorno **Production** de Vercel. Usa el origen público sin barra final en `DRIVE_ORIGIN` y un secreto de sesión propio de producción. Vuelve a desplegar después de guardar las variables.
 
 ## Modo sin conexión
 

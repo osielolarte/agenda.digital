@@ -1,6 +1,6 @@
 # Revisión de seguridad — 11 de octubre de 2026
 
-Alcance: código de la aplicación estática, IndexedDB, importación/exportación de respaldos, generación de HTML y documentos de impresión, service worker y configuración de cabeceras de Vercel. No hay backend, autenticación, paquetes de terceros ni integración con servicios externos en este checkout.
+La revisión original abarca la aplicación estática, IndexedDB, los respaldos, la generación de HTML y documentos de impresión, el service worker y las cabeceras de Vercel. La sincronización añadida posteriormente cifra los registros en el navegador con AES-256-GCM y deriva la clave con PBKDF2-SHA256. La función de Vercel intercambia credenciales OAuth y usa una cookie de sesión cifrada y HttpOnly. Google Drive recibe los cambios cifrados en el espacio privado de la aplicación. [Configuración y pruebas de la integración](README.md#sincronización-con-google-drive).
 
 ## Hallazgos corregidos
 

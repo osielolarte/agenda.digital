@@ -2,7 +2,19 @@
 const BACKUP_FORMAT='agenda-digital-encrypted',BACKUP_ITERATIONS=600000;
 const BACKUP_AAD=new TextEncoder().encode('agenda-digital-encrypted:v1:PBKDF2-SHA256:AES-256-GCM:600000');
 function backupBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary)}
-function backupBytes(value,max){if(typeof value!=='string'||value.length>max||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))throw Error('Formato del respaldo cifrado inválido');return Uint8Array.from(atob(value),c=>c.charCodeAt(0))}
+function backupBytes(value, max) {
+ if (typeof value !== 'string' || value.length > max || value.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(value)) {
+  throw Error('Formato del respaldo cifrado inválido');
+ }
+ const firstPadding = value.indexOf('=');
+ if (firstPadding !== -1 && (firstPadding < value.length - 2 || (firstPadding === value.length - 2 && !value.endsWith('==')))) {
+  throw Error('Formato del respaldo cifrado inválido');
+ }
+ const decoded = atob(value);
+ const bytes = new Uint8Array(decoded.length);
+ for (let index = 0; index < bytes.length; index++) bytes[index] = decoded.charCodeAt(index);
+ return bytes;
+}
 async function backupKey(password,salt){if(!crypto.subtle)throw Error('El cifrado requiere un navegador compatible y una conexión HTTPS o localhost');const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:BACKUP_ITERATIONS},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function encryptBackup(data,password){
  if(typeof password!=='string'||password.length<12||password.length>1024)throw Error('Usa una contraseña de entre 12 y 1024 caracteres');
@@ -30,7 +42,7 @@ async function exportEncryptedBackup(){
 }
 async function restoreBackupData(data,legacy=false){
  const next=validateBackup(data);
- if(!confirm(`${legacy?'Este respaldo anterior no está cifrado.\n':''}¿Restaurar ${next.groups.length} grupos y ${next.students.length} alumnos? Se reemplazarán los datos actuales.`))return false;
+ if(!confirm(`${legacy?'Este respaldo anterior no está cifrado.\n':''}¿Restaurar ${next.groups.length} grupos y ${next.students.length} alumnos? Se reemplazarán los datos actuales.${driveLedger ? '\nLos cambios y las eliminaciones también se guardarán para sincronizar con Drive.' : ''}`))return false;
  const restored=await change(s=>{for(const key of Object.keys(s))delete s[key];Object.assign(s,next)});if(!restored)return false;navigate('Inicio');return true;
 }
 async function importBackupFile(file){

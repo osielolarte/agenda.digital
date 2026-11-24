@@ -292,3 +292,14 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
  #attendance-print.incident-report-print .incident-signers p,#attendance-print.incident-report-print .incident-signers strong{font-size:inherit}
  #attendance-print.incident-report-print .general-report-heading h1{font-size:22px}
 }
+.drive-conflict{margin-top:18px;padding-top:18px;border-top:1px solid var(--agenda-border)}
+.drive-conflict h3,.drive-version h4{margin:0 0 8px}
+.drive-versions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
+.drive-version{min-width:0;padding:14px;border:1px solid var(--agenda-border);border-radius:9px}
+.drive-version dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 12px;margin:12px 0}
+.drive-version dt{font-weight:600}
+.drive-version dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.drive-version pre{max-height:12rem;margin:0;overflow:auto;white-space:pre-wrap}
+.drive-version details,.drive-version button{margin-top:12px}
+.drive-version summary{cursor:pointer}
+.connection:hover{background:var(--agenda-soft);color:var(--agenda-primary);text-decoration:underline}
