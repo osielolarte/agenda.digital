@@ -9,7 +9,8 @@ const app = source('app.js');
 const backups = source('backup-crypto.js');
 const context = vm.createContext({
   crypto: webcrypto, structuredClone, TextEncoder, TextDecoder, btoa, atob, URL, URLSearchParams,
-  AbortSignal, fetch, validateAssessment() {}, validateTaskDetails() {},
+  AbortSignal, fetch, location: { origin: 'https://agenda.ejemplo.test' },
+  validateAssessment() {}, validateTaskDetails() {},
 });
 vm.runInContext([
   app.slice(app.indexOf('function validateBackupIds'), app.indexOf("$('#import').onchange")),
@@ -17,7 +18,24 @@ vm.runInContext([
   source('drive-sync-model.js'), source('drive-sync-transport.js'),
 ].join('\n'), context);
 const { driveNewLedger, driveTrackChanges, driveApplyEntries, driveProjection, driveResolveConflict, driveReconcileFolios,
-  driveKey, driveEncrypt, driveDecrypt, driveUpload, validateBackup } = context;
+  driveKey, driveEncrypt, driveDecrypt, driveUpload, driveAuth, validateBackup } = context;
+
+test('la pantalla distingue variables de OAuth, una URL distinta y una función ausente', async t => {
+  t.after(() => { context.fetch = fetch; });
+  context.fetch = async () => Response.json({
+    missing: ['GOOGLE_CLIENT_ID', 'no-es-una-variable-de-la-agenda'],
+    invalid: ['DRIVE_ORIGIN', 'DRIVE_SESSION_SECRET'],
+  }, { status: 503 });
+  await assert.rejects(driveAuth('start'), error => error.status === 503
+    && /GOOGLE_CLIENT_ID/.test(error.message)
+    && /https:\/\/agenda\.ejemplo\.test/.test(error.message)
+    && /64 caracteres/.test(error.message)
+    && !error.message.includes('no-es-una-variable-de-la-agenda'));
+  context.fetch = async () => Response.json({ reason: 'origin_mismatch' }, { status: 403 });
+  await assert.rejects(driveAuth('start'), /https:\/\/agenda\.ejemplo\.test\/api\/drive-auth/);
+  context.fetch = async () => new Response('<h1>Vercel</h1>', { status: 404 });
+  await assert.rejects(driveAuth('start'), /despliegue de Vercel/);
+});
 
 function notebook() {
   return {

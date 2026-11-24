@@ -27,8 +27,32 @@ async function driveAuth(action) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
   });
   if (response.status === 401) throw new DriveRequestError('Vuelve a conectar tu cuenta de Google para sincronizar.', 401);
-  if ([404, 503].includes(response.status)) {
-    throw new DriveRequestError('Google Drive todavía no está configurado para esta versión de la Agenda.', response.status);
+  if (response.status === 404) {
+    throw new DriveRequestError('Este despliegue de Vercel no incluye la función /api/drive-auth.', 404);
+  }
+  if (response.status === 503) {
+    const details = await response.json().catch(() => null);
+    const reportedMissing = Array.isArray(details?.missing) ? details.missing : [];
+    const invalid = Array.isArray(details?.invalid) ? details.invalid : [];
+    const missing = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'DRIVE_ORIGIN', 'DRIVE_SESSION_SECRET']
+      .filter(name => reportedMissing.includes(name));
+    const problems = [];
+    if (missing.length) problems.push('Revisa en Vercel (Production) las variables que faltan en este despliegue · ' + missing.join(', ') + '.');
+    if (invalid.includes('DRIVE_ORIGIN')) {
+      problems.push('En DRIVE_ORIGIN usa ' + location.origin + ' como URL base, sin /api/drive-auth.');
+    }
+    if (invalid.includes('DRIVE_SESSION_SECRET')) {
+      problems.push('DRIVE_SESSION_SECRET debe contener los 64 caracteres hexadecimales generados.');
+    }
+    const message = problems.length ? problems.join(' ') + ' Guarda los cambios y vuelve a desplegar en Production.'
+      : 'La función de conexión con Google Drive no está disponible. Revisa el despliegue de Vercel.';
+    throw new DriveRequestError(message, 503);
+  }
+  if (response.status === 403) {
+    const details = await response.json().catch(() => null);
+    if (details?.reason === 'origin_mismatch') {
+      throw new DriveRequestError('La URL de esta pestaña no coincide con DRIVE_ORIGIN en Vercel. Para usar esta dirección, configura ' + location.origin + ' y autoriza ' + location.origin + '/api/drive-auth en Google Cloud.', 403);
+    }
   }
   if (!response.ok) throw new DriveRequestError('No se pudo iniciar la sesión de Google Drive. Intenta de nuevo.', response.status);
   return response.json();

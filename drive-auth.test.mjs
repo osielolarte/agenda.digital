@@ -3,15 +3,47 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import handler from './api/drive-auth.js';
 
+function useEnvironment(t, variables) {
+  for (const [key, value] of Object.entries(variables)) {
+    const previous = process.env[key];
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+}
+
+async function request(method, path, headers = {}) {
+  const response = {
+    headers: {},
+    setHeader(key, value) { this.headers[key] = value; },
+    end(body) { this.body = body; },
+  };
+  await handler({ method, url: '/api/drive-auth' + path, headers }, response);
+  assert.equal(response.headers['Cache-Control'], 'no-store');
+  return response;
+}
+
+test('OAuth identifica la configuración incompleta sin revelar valores', async t => {
+  useEnvironment(t, {
+    GOOGLE_CLIENT_ID: ' ',
+    GOOGLE_CLIENT_SECRET: undefined,
+    DRIVE_ORIGIN: 'https://agenda.ejemplo.test/api/drive-auth',
+    DRIVE_SESSION_SECRET: 'secreto-de-prueba-invalido',
+  });
+  const response = await request('GET', '');
+  assert.equal(response.statusCode, 503);
+  assert.deepEqual(JSON.parse(response.body), {
+    missing: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    invalid: ['DRIVE_ORIGIN', 'DRIVE_SESSION_SECRET'],
+  });
+  assert.doesNotMatch(response.body, /ejemplo\.test|secreto-de-prueba-invalido/);
+  assert.equal(response.headers['Set-Cookie'], undefined);
+});
+
 test('OAuth valida origen y estado, protege la sesión y renueva acceso sin exponer el token de renovación', async t => {
   const origin = 'https://agenda.ejemplo.test';
   const appData = 'https://www.googleapis.com/auth/drive.appdata';
   const config = { GOOGLE_CLIENT_ID: 'client-test', GOOGLE_CLIENT_SECRET: 'secret-test', DRIVE_ORIGIN: origin, DRIVE_SESSION_SECRET: 'ab'.repeat(32) };
-  for (const [key, value] of Object.entries(config)) {
-    const previous = process.env[key];
-    process.env[key] = value;
-    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
-  }
+  useEnvironment(t, { ...config, DRIVE_ORIGIN: ' ' + origin + '/\n', DRIVE_SESSION_SECRET: config.DRIVE_SESSION_SECRET + '\n' });
 
   let challenge;
   let exchanges = 0;
@@ -30,24 +62,16 @@ test('OAuth valida origen y estado, protege la sesión y renueva acceso sin expo
     return Response.json({ access_token: 'access-test', expires_in: 3600 });
   });
 
-  async function request(method, path, headers = {}) {
-    const response = {
-      headers: {},
-      setHeader(key, value) { this.headers[key] = value; },
-      end(body) { this.body = body; },
-    };
-    await handler({ method, url: '/api/drive-auth' + path, headers }, response);
-    assert.equal(response.headers['Cache-Control'], 'no-store');
-    return response;
-  }
   const sameOrigin = { origin, 'content-type': 'application/json' };
   const denied = await request('POST', '?action=start', { ...sameOrigin, origin: 'https://otro.test' });
   assert.equal(denied.statusCode, 403);
+  assert.deepEqual(JSON.parse(denied.body), { reason: 'origin_mismatch' });
 
   const start = await request('POST', '?action=start', sameOrigin);
   assert.equal(start.statusCode, 200);
   const authorize = new URL(JSON.parse(start.body).url);
   assert.equal(authorize.host, 'accounts.google.com');
+  assert.equal(authorize.searchParams.get('redirect_uri'), origin + '/api/drive-auth');
   assert.equal(authorize.searchParams.get('scope'), appData);
   assert.equal(authorize.searchParams.get('access_type'), 'offline');
   assert.equal(authorize.searchParams.get('code_challenge_method'), 'S256');

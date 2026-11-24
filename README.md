@@ -36,7 +36,7 @@ Google emite tokens de renovación que caducan a los siete días para aplicacion
 
 ### Activar Drive en producción
 
-Habilita la Google Drive API y registra la URI de producción con el origen público de la Agenda seguido de `/api/drive-auth`. Configura las mismas cuatro variables en el entorno **Production** de Vercel. Usa el origen público sin barra final en `DRIVE_ORIGIN` y un secreto de sesión propio de producción. Vuelve a desplegar después de guardar las variables.
+Habilita la Google Drive API y registra `https://agenda-digital-osiel.vercel.app/api/drive-auth` como URI de redirección. Configura las mismas cuatro variables en el entorno **Production** de Vercel. Usa `https://agenda-digital-osiel.vercel.app` en `DRIVE_ORIGIN` y un secreto de sesión propio de producción. Vuelve a desplegar después de guardar las variables. Si falta una variable o su formato es incorrecto, la pantalla **Sincronización** indica qué campo revisar.
 
 ## Modo sin conexión
 

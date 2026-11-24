@@ -10,15 +10,23 @@ const sessionAge = 60 * 60 * 24 * 180;
 const stateAge = 60 * 10;
 
 function configuration() {
-  const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, DRIVE_ORIGIN, DRIVE_SESSION_SECRET } = process.env;
-  if (!id || !secret || !DRIVE_ORIGIN || !/^[a-f\d]{64}$/i.test(DRIVE_SESSION_SECRET || '')) return null;
-  const url = new URL(DRIVE_ORIGIN);
-  const local = url.hostname === 'localhost' && url.protocol === 'http:';
-  if (url.origin !== DRIVE_ORIGIN || (!local && url.protocol !== 'https:')) return null;
+  const variables = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'DRIVE_ORIGIN', 'DRIVE_SESSION_SECRET'];
+  const values = Object.fromEntries(variables.map(name => [name, process.env[name]?.trim() || '']));
+  const missing = variables.filter(name => !values[name]);
+  const invalid = [];
+  const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, DRIVE_ORIGIN: origin, DRIVE_SESSION_SECRET: sessionSecret } = values;
+  let url;
+  try { url = new URL(origin); } catch {}
+  const local = url?.hostname === 'localhost' && url.protocol === 'http:';
+  if (origin && (!url || url.origin !== origin.replace(/\/$/, '') || (!local && url.protocol !== 'https:'))) {
+    invalid.push('DRIVE_ORIGIN');
+  }
+  if (sessionSecret && !/^[a-f\d]{64}$/i.test(sessionSecret)) invalid.push('DRIVE_SESSION_SECRET');
+  if (missing.length || invalid.length) return { error: { missing, invalid } };
   const prefix = local ? 'agenda-drive-' : '__Host-agenda-drive-';
   return {
     id, secret, origin: url.origin, local, session: prefix + 'session', state: prefix + 'state',
-    key: Buffer.from(DRIVE_SESSION_SECRET, 'hex'), redirect: url.origin + authPath,
+    key: Buffer.from(sessionSecret, 'hex'), redirect: url.origin + authPath,
   };
 }
 
@@ -85,7 +93,7 @@ module.exports = async function driveAuth(req, res) {
   res.setHeader('Referrer-Policy', 'no-referrer');
   try {
     const config = configuration();
-    if (!config) return json(res, 503);
+    if (config.error) return json(res, 503, config.error);
     const query = new URL(req.url, config.origin).searchParams;
     const action = query.get('action');
     if (req.method === 'GET' && !action) {
@@ -112,9 +120,8 @@ module.exports = async function driveAuth(req, res) {
       return redirect(res, config, ok);
     }
     if (req.method !== 'POST') return json(res, 405);
-    if (req.headers.origin !== config.origin || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
-      return json(res, 403);
-    }
+    if (req.headers.origin !== config.origin) return json(res, 403, { reason: 'origin_mismatch' });
+    if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) return json(res, 403);
     if (action === 'start') {
       const state = randomBytes(32).toString('base64url');
       const verifier = randomBytes(48).toString('base64url');
