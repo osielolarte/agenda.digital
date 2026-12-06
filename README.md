@@ -52,6 +52,10 @@ En Tareas, usa «Imprimir concentrado» para imprimir todos los tipos de activid
 
 La impresión usa papel carta horizontal. Las descripciones muestran título, fecha e indicaciones en dos columnas (8 y 7 para un lote completo). Se colocan debajo de la tabla cuando caben; de lo contrario, en hojas adicionales. Los grupos grandes continúan en otras hojas con el encabezado de la tabla. Las firmas aparecen únicamente al final del concentrado.
 
+## Inicio y gestión de grupos
+
+En **Inicio**, la tarjeta **Atención oportuna** resume automáticamente a los alumnos en riesgo (calificación menor a la aprobatoria en algún campo o menos de 80 % de asistencia mensual con al menos 3 días evaluables), los cumpleaños de hoy y los próximos 7 días, y las incidencias abiertas o en seguimiento. Desde **Editar grupo** puedes **Archivar grupo** (separándolo de los activos en el selector superior sin borrar su historial), **Reactivar grupo** o **Eliminar grupo** confirmando con la palabra `ELIMINAR`.
+
 ## Informe general del alumno
 
 En Alumnos, el botón «Informe general» de cada fila abre una vista con los datos del alumno, calificaciones globales por periodo y campo formativo, asistencia, tareas y evidencias; también puedes usar «Imprimir informes del grupo» para generar un único PDF con todos los alumnos. Tanto en el informe individual como en el masivo, incluir incidencias o notas del alumno es opcional y viene desmarcado por defecto. Los promedios reutilizan los cálculos de Evaluaciones; los datos pendientes se muestran como guiones. Usa «Imprimir o guardar PDF» para imprimir en carta vertical. El contenido se ajusta automáticamente a una sola hoja por alumno, incluidas las firmas al final del informe.
