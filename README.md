@@ -48,13 +48,15 @@ Al publicar cambios en el shell, incrementa el número de `CACHE_NAME` en `sw.js
 
 ## Concentrados de tareas y actividades
 
-En Tareas, usa «Imprimir actividades en clase» o «Imprimir tareas» para generar cada concentrado por separado. Se respetan los filtros de periodo y área (campo formativo). Cada campo se imprime en lotes de hasta 15 elementos, ordenados por fecha, con identificadores numéricos que enlazan la tabla con las descripciones. Las celdas muestran la calificación registrada o, si no existe, el estado de entrega.
+En Tareas, usa «Imprimir concentrado» para imprimir todos los tipos de actividad o elegir un tipo específico (Tarea, Actividad en clase, Examen, Proyecto, Exposición, Participación u Otro). Se respetan los filtros de periodo y área (campo formativo). Cada campo se imprime en lotes de hasta 15 elementos, ordenados por fecha, con identificadores numéricos que enlazan la tabla con las descripciones. Las celdas muestran la calificación registrada o, si no existe, el estado de entrega. Al marcar una entrega como Incompleta (`I`) sin nota previa se sugiere `5` (o el máximo de la actividad) y el campo permanece editable.
 
 La impresión usa papel carta horizontal. Las descripciones muestran título, fecha e indicaciones en dos columnas (8 y 7 para un lote completo). Se colocan debajo de la tabla cuando caben; de lo contrario, en hojas adicionales. Los grupos grandes continúan en otras hojas con el encabezado de la tabla. Las firmas aparecen únicamente al final del concentrado.
 
 ## Informe general del alumno
 
-En Alumnos, el botón «Informe general» de cada fila abre una vista con los datos del alumno, calificaciones globales por periodo y campo formativo, asistencia, tareas y evidencias. Los promedios reutilizan los cálculos de Evaluaciones; los datos pendientes se muestran como guiones. Usa «Imprimir o guardar PDF» para imprimir en carta vertical. El contenido se ajusta automáticamente a una sola hoja, incluidas las firmas al final del informe.
+En Alumnos, el botón «Informe general» de cada fila abre una vista con los datos del alumno, calificaciones globales por periodo y campo formativo, asistencia, tareas y evidencias; también puedes usar «Imprimir informes del grupo» para generar un único PDF con todos los alumnos. Tanto en el informe individual como en el masivo, incluir incidencias o notas del alumno es opcional y viene desmarcado por defecto. Los promedios reutilizan los cálculos de Evaluaciones; los datos pendientes se muestran como guiones. Usa «Imprimir o guardar PDF» para imprimir en carta vertical. El contenido se ajusta automáticamente a una sola hoja por alumno, incluidas las firmas al final del informe.
+
+En **Asistencia → Mes completo** y **Evaluaciones → Concentrado**, el botón «Exportar CSV» descarga una tabla compatible con Excel (UTF-8 con BOM y protección contra inyección de fórmulas).
 
 Todos los formatos de impresión usan papel Carta con márgenes de 10 mm: informe del alumno y cumpleaños en vertical; asistencia, evaluaciones y concentrados de tareas en horizontal. El informe del alumno redistribuye su contenido al ancho imprimible y ajusta su escala para conservar las firmas en una sola hoja.
 
