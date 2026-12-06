@@ -201,3 +201,28 @@ test('addCalendarEvent y deleteCalendarEvent administran fechas del grupo y las 
   assert.equal(g.customEvents.length, 1);
   assert.equal(g.customEvents[0].title, 'Muestra pedagógica');
 });
+
+test('dashboardBackupStatus y groupDashboard alertan cuando el respaldo falta o supera 15 días', () => {
+  const g = { id: 'g1', name: '4.º A', year: '2026-2027', min: 5, max: 10, pass: 6 };
+  const config = { periods: [], areas: [] };
+
+  const missingState = { active: 'g1', groups: [g], students: [], attendance: [], tasks: [], records: [] };
+  const cMissing = createDashboardContext({ state: missingState, group: g, now: '2026-12-06', config });
+  assert.deepEqual({ ...cMissing.dashboardBackupStatus(undefined, '2026-12-06', false) }, { overdue: true, days: null, driveConnected: false });
+  assert.match(cMissing.groupDashboard(), /dashboard-backup backup-overdue/);
+  assert.match(cMissing.groupDashboard(), /Recordatorio de respaldo/);
+
+  const freshState = { active: 'g1', groups: [g], students: [], attendance: [], tasks: [], records: [], lastBackupDate: '2026-12-01' };
+  const cFresh = createDashboardContext({ state: freshState, group: g, now: '2026-12-06', config });
+  assert.deepEqual({ ...cFresh.dashboardBackupStatus('2026-12-01', '2026-12-06', false) }, { overdue: false, days: 5, driveConnected: false });
+  assert.doesNotMatch(cFresh.groupDashboard(), /backup-overdue/);
+
+  const oldState = { active: 'g1', groups: [g], students: [], attendance: [], tasks: [], records: [], lastBackupDate: '2026-11-10' };
+  const cOld = createDashboardContext({ state: oldState, group: g, now: '2026-12-06', config });
+  assert.deepEqual({ ...cOld.dashboardBackupStatus('2026-11-10', '2026-12-06', true) }, { overdue: true, days: 26, driveConnected: true });
+  cOld.driveLedger = { key: 'active' };
+  const oldHtml = cOld.groupDashboard();
+  assert.match(oldHtml, /backup-overdue/);
+  assert.match(oldHtml, /26 días/);
+  assert.match(oldHtml, /Google Drive está conectado/);
+});

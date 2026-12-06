@@ -59,3 +59,48 @@ test('reabrir periodo exige escribir REABRIR sin contraseña fija y recalcula al
  assert.equal(p.closure,undefined);
  assert.equal(c.periodAverage('s','p'),4);
 });
+
+test('cteSummaryData y cteSummaryView calculan barras de desempeño por campo formativo',()=>{
+ const g={
+  id:'g',pass:6,
+  assessment:{
+   version:1,
+   periods:[{id:'p',name:'Primer periodo',start:'2026-08-31',end:'2026-11-13'}],
+   areas:[
+    {id:'a1',name:'Lenguajes',color:'#29624f',criteria:[{id:'c1',name:'Tareas',weight:100}]},
+    {id:'a2',name:'Saberes',color:'#2c5c9c',criteria:[{id:'c2',name:'Tareas',weight:100}]},
+   ],
+   cells:[
+    {student:'s1',period:'p',area:'a1',criterion:'c1',value:8.5},
+    {student:'s2',period:'p',area:'a1',criterion:'c1',value:5.0},
+   ],
+   scales:{},
+  },
+ };
+ const c=vm.createContext({
+  group:()=>g,
+  students:()=>[{id:'s1',name:'Ana',listNumber:1},{id:'s2',name:'Luis',listNumber:2}],
+  state:{active:'g',groups:[g],tasks:[]},
+  document:{addEventListener(){}},
+  linkedTasks:()=>[],
+  today:()=>'2026-10-01',
+  esc:v=>String(v??''),
+  structuredClone,
+ });
+ vm.runInContext(fs.readFileSync(new URL('./evaluations.js',import.meta.url),'utf8'),c);
+ vm.runInContext("evaluationSummary='p'",c);
+ const rows=c.cteSummaryData();
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].area.name,'Lenguajes');
+ assert.equal(rows[0].evaluated,2);
+ assert.equal(rows[0].passing,1);
+ assert.equal(rows[0].risk,1);
+ assert.equal(rows[0].passPct,50);
+ assert.equal(rows[1].evaluated,0);
+ assert.equal(rows[1].passPct,null);
+
+ const html=c.evaluationSummaryView();
+ assert.match(html,/Resumen para Consejo Técnico/);
+ assert.match(html,/cte-bar-fill/);
+ assert.match(html,/50%/);
+});
