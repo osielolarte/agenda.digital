@@ -19,6 +19,32 @@
       "src": "/icon-512.png",
       "purpose": "any",
       "type": "image/png"
+    },
+    {
+      "sizes": "192x192",
+      "src": "/icon-maskable-192.png",
+      "purpose": "maskable",
+      "type": "image/png"
+    },
+    {
+      "sizes": "512x512",
+      "src": "/icon-maskable-512.png",
+      "purpose": "maskable",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Asistencia de hoy",
+      "short_name": "Asistencia",
+      "description": "Abrir la lista de asistencia del grupo activo",
+      "url": "/?section=Asistencia"
+    },
+    {
+      "name": "Tareas y actividades",
+      "short_name": "Tareas",
+      "description": "Capturar entregas y calificaciones",
+      "url": "/?section=Tareas"
     }
   ]
 }

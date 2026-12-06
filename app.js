@@ -475,7 +475,14 @@ function watchServiceWorkerRegistration(registration,swContainer=navigator.servi
   location.reload();
  });
 }
-document.addEventListener('DOMContentLoaded',()=>{(async()=>{try{db=await openDB();const saved=await readNotebook();const previousTasks=JSON.stringify(saved.data?.tasks);loadNotebook(saved);if(saved.data&&JSON.stringify(state.tasks)!==previousTasks)await persist(state);render();driveStart();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').then(reg=>watchServiceWorkerRegistration(reg)).catch(()=>toast('No se pudo preparar el modo sin conexión. Vuelve a abrir la app con internet.'));if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{})}catch(err){console.error('Error al iniciar Agenda Digital:',err);$('#main').innerHTML=pageHeading('No se pudo abrir Agenda Digital','No se pudo cargar la información de este navegador. Conserva tus respaldos e intenta actualizar la página.');toast('No se pudo iniciar la aplicación')}})()});
+function initialSectionFromSearch(search=typeof location!=='undefined'?location.search:''){
+ try{
+  const requested=new URLSearchParams(search).get('section');
+  if(requested&&sections.some(s=>s[0]===requested))return requested;
+ }catch{}
+ return 'Inicio';
+}
+document.addEventListener('DOMContentLoaded',()=>{(async()=>{try{db=await openDB();const saved=await readNotebook();const previousTasks=JSON.stringify(saved.data?.tasks);loadNotebook(saved);if(saved.data&&JSON.stringify(state.tasks)!==previousTasks)await persist(state);page=initialSectionFromSearch();render();driveStart();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').then(reg=>watchServiceWorkerRegistration(reg)).catch(()=>toast('No se pudo preparar el modo sin conexión. Vuelve a abrir la app con internet.'));if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{})}catch(err){console.error('Error al iniciar Agenda Digital:',err);$('#main').innerHTML=pageHeading('No se pudo abrir Agenda Digital','No se pudo cargar la información de este navegador. Conserva tus respaldos e intenta actualizar la página.');toast('No se pudo iniciar la aplicación')}})()});
 
 
 function navigationIcon(name){const paths={'Inicio':'M3 10l9-7 9 7 M5 9v12h14V9 M9 21v-8h6v8','Alumnos':'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 4a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.9','Asistencia':'M8 2v4 M16 2v4 M3 10h18 M8 15l3 3 5-5','Evaluaciones':'M7 17v-4 M12 17V7 M17 17v-7','Tareas':'M8 7h8 M8 12h8 M8 17h4','Incidencias':'M12 8v5 M12 17h.01 M12 3L2 21h20z','Cumpleaños':'M3 12h18v9H3z M5 12V8h14v4 M8 8V5 M12 8V5 M16 8V5','Sincronización':'M3 8h16m-4-4 4 4-4 4M21 16H5m4-4-4 4 4 4','Importar y exportar':'M8 3v13 M4 7l4-4 4 4 M16 21V8 M12 17l4 4 4-4'};const box=['Asistencia','Evaluaciones','Tareas'].includes(name)?'<rect x="3" y="4" width="18" height="18" rx="3"/>':'';const circle=name==='Alumnos'?'<circle cx="9" cy="7" r="4"/>':'';return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+box+circle+'<path d="'+(paths[name]||'')+'"/></svg>'}
