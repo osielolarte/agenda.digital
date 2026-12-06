@@ -52,3 +52,51 @@ test('criterio automático respeta tipo, área, acentos y criterios específicos
  assert.equal(c.automaticTaskCriterion('b','Examen').id,'other-exam');assert.equal(c.automaticTaskCriterion('b','Tarea'),undefined);
  assert.equal(c.automaticTaskCriterion('missing','Tarea'),undefined);
 });
+
+test('entregas incompletas permiten editar calificación sin sobrescribir ni alterar maxScore',()=>{
+ const c=context([]);
+ Object.assign(c,{
+  students:()=>[{id:'s1',name:'Ana',listNumber:1},{id:'s2',name:'Luis',listNumber:2},{id:'s3',name:'Luz',listNumber:3}],
+  meanEvaluation:vals=>{const n=vals.filter(v=>v!==undefined&&v!==null);return n.length?n.reduce((a,b)=>a+b,0)/n.length:null},
+  assessment:()=>({periods:[{id:'p',name:'Primer periodo'}],areas:[{id:'a',name:'Lenguajes',criteria:[{id:'c',name:'Tareas',weight:20}]}]})
+ });
+ const t={id:'t1',group:'g',kind:'Tarea',graded:true,maxScore:4,periodId:'p',areaId:'a',criterionId:'c',date:'2026-09-10',title:'Tarea 1',deliveries:{s1:'I',s2:'N'},grades:{s1:3.5},notes:{},done:{}};
+ c.normalizeTasks({tasks:[t]});
+ assert.equal(t.grades.s1,3.5);
+ assert.equal(t.maxScore,4);
+ assert.equal(t.grades.s2,0);
+
+ c.applyDeliverySelection(t,'s3','I');
+ assert.equal(t.deliveries.s3,'I');
+ assert.equal(t.grades.s3,4);
+ c.applyDeliverySelection(t,'s1','E');
+ c.applyDeliverySelection(t,'s1','I');
+ assert.equal(t.grades.s1,3.5);
+
+ const html=c.taskDetails(t);
+ assert.match(html,/data-task-student="s1"[^>]*aria-label="Calificación/);
+ assert.doesNotMatch(html,/readonly[^>]*data-task-student="s1"/);
+ assert.match(html,/readonly[^>]*data-task-student="s2"/);
+});
+
+test('concentrados admiten todos los tipos de actividad y el modo general all',()=>{
+ const c=context([
+  task(0,{kind:'Examen',areaId:'a',title:'Examen parcial'}),
+  task(1,{kind:'Proyecto',areaId:'a',title:'Maqueta'}),
+  task(2,{kind:'Tarea',areaId:'b',title:'Lectura'}),
+  task(3,{kind:'Actividad en clase',areaId:'a',title:'Resumen'})
+ ]);
+ assert.deepEqual(Array.from(c.taskPrintBatches('Examen')[0].entries,e=>e.task.id),['t0']);
+ assert.deepEqual(Array.from(c.taskPrintBatches('Proyecto')[0].entries,e=>e.task.id),['t1']);
+ const allBatches=c.taskPrintBatches('all');
+ assert.deepEqual(Array.from(allBatches,b=>b.entries.length),[3,1]);
+ assert.equal(c.taskPrintTitle('all'),'Concentrado de tareas y actividades');
+ assert.equal(c.taskPrintTitle('Examen'),'Concentrado de exámenes');
+ assert.equal(c.taskPrintTitle('Proyecto'),'Concentrado de proyectos');
+ assert.equal(c.taskPrintTitle('Exposición'),'Concentrado de exposiciones');
+ const withKind=c.taskPrintDescriptions(allBatches[0].entries,true);
+ assert.match(withKind,/Examen/);
+ assert.match(withKind,/Proyecto/);
+ const withoutKind=c.taskPrintDescriptions(allBatches[0].entries);
+ assert.doesNotMatch(withoutKind,/· Examen/);
+});
