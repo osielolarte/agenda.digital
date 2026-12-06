@@ -110,3 +110,17 @@ test('watchServiceWorkerRegistration avisa de actualización, guarda pendientes 
   swListeners.controllerchange();
   assert.equal(reloads, 1);
 });
+
+test('sw precarga sep-calendar.js y vercel.json incluye HSTS sin preload', async () => {
+  const w = worker({ online: false });
+  const install = event(); w.handlers.install(install); await install.done();
+  assert.ok(w.stored.has('https://ejemplo.test/sep-calendar.js'), 'sep-calendar.js debe estar en ASSETS de sw.js');
+
+  const vercel = JSON.parse(fs.readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'));
+  const globalRule = vercel.headers.find(rule => rule.source === '/(.*)');
+  assert.ok(globalRule);
+  const hsts = globalRule.headers.find(h => h.key.toLowerCase() === 'strict-transport-security');
+  assert.ok(hsts, 'vercel.json debe declarar Strict-Transport-Security');
+  assert.equal(hsts.value, 'max-age=63072000; includeSubDomains');
+  assert.doesNotMatch(hsts.value, /preload/i);
+});

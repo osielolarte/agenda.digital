@@ -54,7 +54,7 @@ La impresión usa papel carta horizontal. Las descripciones muestran título, fe
 
 ## Inicio y gestión de grupos
 
-En **Inicio**, la tarjeta **Atención oportuna** resume automáticamente a los alumnos en riesgo (calificación menor a la aprobatoria en algún campo o menos de 80 % de asistencia mensual con al menos 3 días evaluables), los cumpleaños de hoy y los próximos 7 días, y las incidencias abiertas o en seguimiento. Desde **Editar grupo** puedes **Archivar grupo** (separándolo de los activos en el selector superior sin borrar su historial), **Reactivar grupo** o **Eliminar grupo** confirmando con la palabra `ELIMINAR`. En **Alumnos**, **Pegar lista** acepta tanto listas simples por renglón como tablas copiadas desde Excel/Hojas de cálculo con CURP, fecha de nacimiento (`AAAA-MM-DD` o `DD/MM/AAAA`), sexo, tutor y teléfono.
+En **Inicio**, la tarjeta **Atención oportuna** resume automáticamente a los alumnos en riesgo (calificación menor a la aprobatoria en algún campo o menos de 80 % de asistencia mensual con al menos 3 días evaluables), los cumpleaños de hoy y los próximos 7 días, y las incidencias abiertas o en seguimiento. La tarjeta **Fechas importantes** carga el calendario escolar SEP según el ciclo del grupo (`sep-calendar.js`) y permite registrar o eliminar fechas personalizadas del grupo que se incluyen en los respaldos y en Drive. Desde **Editar grupo** puedes **Archivar grupo** (separándolo de los activos en el selector superior sin borrar su historial), **Reactivar grupo** o **Eliminar grupo** confirmando con la palabra `ELIMINAR`. En **Alumnos**, **Pegar lista** acepta tanto listas simples por renglón como tablas copiadas desde Excel/Hojas de cálculo con CURP, fecha de nacimiento (`AAAA-MM-DD` o `DD/MM/AAAA`), sexo, tutor y teléfono.
 
 ## Informe general del alumno
 
@@ -62,7 +62,7 @@ En Alumnos, el botón «Informe general» de cada fila abre una vista con los da
 
 En **Asistencia → Mes completo** y **Evaluaciones → Concentrado**, el botón «Exportar CSV» descarga una tabla compatible con Excel (UTF-8 con BOM y protección contra inyección de fórmulas).
 
-Todos los formatos de impresión usan papel Carta con márgenes de 10 mm: informe del alumno y cumpleaños en vertical; asistencia, evaluaciones y concentrados de tareas en horizontal. El informe del alumno redistribuye su contenido al ancho imprimible y ajusta su escala para conservar las firmas en una sola hoja.
+Todos los formatos de impresión usan papel Carta con márgenes de 10 mm y un motor compartido de escalado automático en `print.js`: informe del alumno y cumpleaños en vertical; asistencia, evaluaciones y concentrados de tareas en horizontal. El informe del alumno redistribuye su contenido al ancho imprimible y ajusta su escala para conservar las firmas en una sola hoja.
 
 ## Incidencias
 
@@ -72,7 +72,7 @@ La bitácora impresa de incidencias usa recuadros para datos generales, folio, s
 
 Evaluaciones → Resultados es una vista de consulta sin captura manual de calificaciones. La asistencia y las actividades calificadas vinculadas a criterios actualizan sus resultados automáticamente. Para evaluar exámenes, registra una actividad de tipo Examen en Tareas y vincúlala al criterio correspondiente. Las notas anteriores se conservan.
 
-La revisión de seguridad y sus límites se documentan en [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Los respaldos con claves reservadas, identificadores inseguros o metadatos malformados se rechazan antes de restaurar.
+La revisión de seguridad y sus límites se documentan en [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Las respuestas de Vercel incluyen CSP estricta y cabecera `Strict-Transport-Security`, y los respaldos con claves reservadas, identificadores inseguros o metadatos malformados se rechazan antes de restaurar.
 
 ## Respaldos cifrados
 
