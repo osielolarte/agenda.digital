@@ -200,3 +200,13 @@ async function driveUpload(token, key, id, entries) {
     if (driveCanonical(stored) !== driveCanonical(entries)) throw Error('Drive devolvió un archivo distinto del cambio pendiente.');
   }
 }
+
+async function driveDelete(token, id) {
+  try {
+    await driveFetch(token, '/drive/v3/files/' + encodeURIComponent(id), {}, { method: 'DELETE' });
+    return true;
+  } catch (error) {
+    if (error.status === 404) return false;
+    throw error;
+  }
+}

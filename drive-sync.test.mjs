@@ -18,7 +18,7 @@ vm.runInContext([
   source('drive-sync-model.js'), source('drive-sync-transport.js'),
 ].join('\n'), context);
 const { driveNewLedger, driveTrackChanges, driveApplyEntries, driveProjection, driveResolveConflict, driveReconcileFolios,
-  driveKey, driveEncrypt, driveDecrypt, driveUpload, driveAuth, validateBackup } = context;
+  driveBuildCompactedEntries, driveKey, driveEncrypt, driveDecrypt, driveUpload, driveDelete, driveAuth, validateBackup } = context;
 
 test('la pantalla distingue variables de OAuth, una URL distinta y una función ausente', async t => {
   t.after(() => { context.fetch = fetch; });
@@ -235,4 +235,193 @@ test('un registro grande usa una sesión de subida y se puede descifrar', async 
   } finally {
     context.fetch = fetch;
   }
+});
+
+test('compactación consolida múltiples revisiones y evita falsos conflictos en un equipo rezagado', () => {
+  const base = notebook();
+  const { home, school, initial } = devices(base);
+  const files = [initial];
+  let current = base;
+  for (const label of ['v1', 'v2', 'v3']) {
+    const next = structuredClone(current);
+    next.students[0].notes = label;
+    driveTrackChanges(home, current, next);
+    files.push(home.pending.splice(0));
+    current = next;
+  }
+  const compacted = driveBuildCompactedEntries(home, files);
+  assert.equal(compacted.filter(e => e.key === JSON.stringify(['students', 'alumno-prueba'])).length, 1);
+
+  driveApplyEntries(school, compacted);
+  const schoolMerged = driveProjection(school, base);
+  assert.equal(schoolMerged.conflicts.length, 0);
+  assert.equal(schoolMerged.notebook.students[0].notes, 'v3');
+
+  const fresh = driveNewLedger('cuenta', 'Nueva', null);
+  driveApplyEntries(fresh, compacted);
+  const freshMerged = driveProjection(fresh, { version: 1, active: '', groups: [], students: [], attendance: [], evaluations: [], tasks: [], records: [] });
+  assert.equal(freshMerged.conflicts.length, 0);
+  assert.equal(freshMerged.notebook.students[0].notes, 'v3');
+});
+
+test('compactación conserva detección de conflictos reales cuando un equipo editó sin conexión', () => {
+  const base = notebook();
+  const { home, school, initial } = devices(base);
+  const files = [initial];
+  let current = base;
+  for (const label of ['v2', 'v3']) {
+    const next = structuredClone(current);
+    next.students[0].notes = label;
+    driveTrackChanges(home, current, next);
+    files.push(home.pending.splice(0));
+    current = next;
+  }
+  const schoolEdit = structuredClone(base);
+  schoolEdit.students[0].notes = 'vB-offline';
+  driveTrackChanges(school, base, schoolEdit);
+
+  const compacted = driveBuildCompactedEntries(home, files);
+  driveApplyEntries(school, compacted);
+  const projected = driveProjection(school, schoolEdit);
+  assert.equal(projected.conflicts.length, 1);
+  assert.deepEqual(new Set(projected.conflicts[0].versions.map(v => v.value.notes)), new Set(['v3', 'vB-offline']));
+});
+
+test('compactación conserva tombstones de registros eliminados para equipos rezagados', () => {
+  const base = notebook();
+  const { home, school, initial } = devices(base);
+  const edited = structuredClone(base);
+  edited.students[0].notes = 'Editado antes de borrar';
+  driveTrackChanges(home, base, edited);
+  const editEntries = home.pending.splice(0);
+  const deleted = { ...edited, students: [] };
+  driveTrackChanges(home, edited, deleted);
+  const deleteEntries = home.pending.splice(0);
+
+  const compacted = driveBuildCompactedEntries(home, [initial, editEntries, deleteEntries]);
+  driveApplyEntries(school, compacted);
+  const projected = driveProjection(school, base);
+  assert.equal(projected.conflicts.length, 0);
+  assert.equal(projected.notebook.students.length, 0);
+});
+
+test('driveDelete envía DELETE autorizado, tolera 404 y propaga errores', async t => {
+  t.after(() => { context.fetch = fetch; });
+  context.fetch = async (url, options) => {
+    assert.equal(options.method, 'DELETE');
+    assert.equal(options.headers.Authorization, 'Bearer tok');
+    assert.equal(url.pathname, '/drive/v3/files/f1');
+    return new Response(null, { status: 204 });
+  };
+  assert.equal(await driveDelete('tok', 'f1'), true);
+
+  context.fetch = async () => new Response(null, { status: 404 });
+  assert.equal(await driveDelete('tok', 'f1'), false);
+
+  context.fetch = async () => new Response(null, { status: 401 });
+  await assert.rejects(driveDelete('tok', 'f1'), error => error.status === 401);
+
+  context.fetch = async () => new Response(null, { status: 500 });
+  await assert.rejects(driveDelete('tok', 'f1'), error => error.status === 500);
+});
+
+test('driveCompact sube antes de borrar, tolera 404, respeta archivos concurrentes y omite si hay conflictos o pendientes', async () => {
+  const base = notebook();
+  const key = await driveKey('Una frase de prueba larga', 'cuenta');
+  const ledger = driveNewLedger('cuenta', 'Casa', key);
+  driveTrackChanges(ledger, {}, base);
+  const initialEntries = ledger.pending.splice(0);
+
+  const store = new Map();
+  const oldIds = [];
+  let current = base;
+  for (let i = 1; i <= 25; i++) {
+    const id = 'old-' + i;
+    oldIds.push(id);
+    ledger.seen.add(id);
+    if (i === 1) {
+      store.set(id, await driveEncrypt(key, id, initialEntries));
+    } else {
+      const next = structuredClone(current);
+      next.students[0].notes = 'nota-' + i;
+      driveTrackChanges(ledger, current, next);
+      store.set(id, await driveEncrypt(key, id, ledger.pending.splice(0)));
+      current = next;
+    }
+  }
+  ledger.initialized = true;
+
+  const events = [];
+  let nextNewId = 1;
+  const syncCtx = vm.createContext({
+    crypto: webcrypto, structuredClone, TextEncoder, TextDecoder, btoa, atob, URL, URLSearchParams,
+    AbortSignal, navigator: { onLine: true },
+    document: { activeElement: null, hidden: false, addEventListener() {} },
+    $: selector => selector === '#drive-panel' ? null : ({ open: false, addEventListener() {}, querySelector() { return null; } }),
+    state: current, saveQueue: Promise.resolve(), initialLedger: ledger, events,
+    esc: v => String(v ?? ''), validateAssessment() {}, validateTaskDetails() {},
+    normalizeTasks() {}, render() {}, toast() {}, navigate() {}, connection() {}, setTimeout, clearTimeout, setInterval,
+    fetch: async (url, options = {}) => {
+      if (url.pathname === '/drive/v3/files/generateIds') {
+        const id = 'compact-' + (nextNewId++);
+        events.push('gen:' + id);
+        return Response.json({ ids: [id] });
+      }
+      if (url.pathname === '/upload/drive/v3/files') {
+        const match = /"id":"([^"]+)"/.exec(options.body);
+        const id = match[1];
+        const parts = options.body.split('\r\n\r\n');
+        const payload = parts[2].split('\r\n--agenda_')[0];
+        store.set(id, payload);
+        store.set('concurrent-new', await driveEncrypt(key, 'concurrent-new', []));
+        events.push('upload:' + id);
+        return Response.json({ id });
+      }
+      const id = url.pathname.split('/').pop();
+      if (options.method === 'DELETE') {
+        events.push('delete:' + id);
+        if (id === 'old-1') return new Response(null, { status: 404 });
+        store.delete(id);
+        return new Response(null, { status: 204 });
+      }
+      events.push('download:' + id);
+      return new Response(store.get(id));
+    },
+  });
+  vm.runInContext([
+    app.slice(app.indexOf('function validateBackupIds'), app.indexOf("$('#import').onchange")),
+    backups.slice(0, backups.indexOf('async function exportEncryptedBackup')),
+    source('drive-sync-model.js'), source('drive-sync-transport.js'), source('drive-sync.js'),
+    `driveLedger = initialLedger;
+    async function commitNotebook(nextNotebook, nextLedger) {
+      events.push('commit:' + [...nextLedger.seen].filter(id => id.startsWith('compact-')).join(',') + '|seen:' + nextLedger.seen.size);
+      state = nextNotebook;
+      driveLedger = nextLedger;
+    }`,
+  ].join('\n'), syncCtx);
+
+  const compacted = await syncCtx.driveCompact('tok', key, new Set(oldIds));
+  assert.equal(compacted, true);
+  const uploadIdx = events.findIndex(e => e.startsWith('upload:compact-1'));
+  const firstCommitIdx = events.findIndex(e => e.startsWith('commit:compact-1'));
+  const firstDeleteIdx = events.findIndex(e => e.startsWith('delete:'));
+  assert.ok(uploadIdx >= 0 && firstCommitIdx > uploadIdx && firstDeleteIdx > firstCommitIdx);
+  assert.equal(events.filter(e => e.startsWith('delete:')).length, 25);
+  assert.equal(events.some(e => e === 'delete:concurrent-new'), false);
+  assert.equal(store.has('compact-1'), true);
+  assert.equal(store.has('concurrent-new'), true);
+  const afterCompact = vm.runInContext('driveLedger', syncCtx);
+  assert.equal(afterCompact.seen.has('compact-1'), true);
+  assert.equal(afterCompact.seen.has('old-1'), false);
+
+  vm.runInContext("driveLedger.pending.push({ id: 'p' })", syncCtx);
+  assert.equal(await syncCtx.driveCompact('tok', key, new Set(oldIds)), false);
+  vm.runInContext('driveLedger.pending.length = 0', syncCtx);
+
+  syncCtx.conflictStudent = { ...current.students[0], notes: 'conflicto' };
+  vm.runInContext(`driveLedger.heads.get(JSON.stringify(['students', 'alumno-prueba'])).set(crypto.randomUUID(), {
+    id: crypto.randomUUID(), key: JSON.stringify(['students', 'alumno-prueba']),
+    value: conflictStudent, parents: [], device: 'Otro', time: new Date().toISOString(),
+  }); driveConflictCache = null;`, syncCtx);
+  assert.equal(await syncCtx.driveCompact('tok', key, new Set(oldIds)), false);
 });

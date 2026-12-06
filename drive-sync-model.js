@@ -211,6 +211,34 @@ function driveResolveConflict(ledger, conflict, version) {
   driveRecordChange(ledger, conflict.key, version.value, previous, heads);
 }
 
+function driveBuildCompactedEntries(ledger, fileEntriesList) {
+  const ancestorsByKey = new Map();
+  for (const entries of fileEntriesList) {
+    for (const entry of entries || []) {
+      let ids = ancestorsByKey.get(entry.key);
+      if (!ids) ancestorsByKey.set(entry.key, ids = new Set());
+      ids.add(entry.id);
+      for (const parent of entry.parents || []) ids.add(parent);
+    }
+  }
+  const compacted = [];
+  for (const [key, headMap] of ledger.heads) {
+    if (!headMap.size) continue;
+    const liveIds = new Set(headMap.keys());
+    const ancestors = ancestorsByKey.get(key) || new Set();
+    for (const head of driveOrderedHeads(headMap.values())) {
+      const parentSet = new Set(head.parents || []);
+      for (const id of ancestors) {
+        if (!liveIds.has(id) && id !== head.id) parentSet.add(id);
+      }
+      const entry = { ...structuredClone(head), parents: [...parentSet].sort() };
+      if (!driveValidEntry(entry)) throw Error('Entrada compactada inválida.');
+      compacted.push(entry);
+    }
+  }
+  return compacted.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 function driveValidEntry(entry) {
   const isRevision = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
   if (!entry || !isRevision(entry.id) || !Array.isArray(entry.parents)

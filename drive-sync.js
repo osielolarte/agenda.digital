@@ -1,9 +1,12 @@
 'use strict';
 
+const driveCompactThreshold = 25;
+
 let driveLedger = null;
 let driveChannel;
 let driveTimer;
 let driveRunning = false;
+let driveCompacting = false;
 let driveWorking = false;
 let driveDeferred = false;
 let driveLoginNeeded = false;
@@ -91,6 +94,7 @@ async function drivePass() {
     }
   }
   driveDeferred = false;
+  const currentFiles = new Set(files);
 
   for (let batch = 0; batch < 4 && driveLedger?.key && (driveLedger.pending.length || !driveLedger.initialized); batch++) {
     const possibleId = driveLedger.upload ? null : await driveGenerateId(token);
@@ -107,6 +111,7 @@ async function drivePass() {
     });
     if (!upload) break;
     await driveUpload(token, key, upload.id, upload.entries);
+    currentFiles.add(upload.id);
     await driveInSaveQueue(async () => {
       if (driveLedger?.upload?.id !== upload.id) return;
       const ledger = structuredClone(driveLedger);
@@ -117,6 +122,97 @@ async function drivePass() {
       ledger.lastSync = new Date().toISOString();
       await commitNotebook(state, ledger);
     });
+  }
+
+  if (!incoming.length && !driveDeferred && driveLedger?.key && !driveLedger.pending.length
+      && !driveLedger.upload && !driveConflicts().length && currentFiles.size >= driveCompactThreshold) {
+    await driveCompact(token, key, currentFiles);
+  }
+}
+
+function driveCompactBatches(entries) {
+  if (!entries.length) return [[]];
+  const batches = [];
+  for (let offset = 0; offset < entries.length;) {
+    const count = driveUploadCount(entries.slice(offset));
+    batches.push(entries.slice(offset, offset + count));
+    offset += count;
+  }
+  return batches;
+}
+
+async function driveCompact(token, key, files) {
+  if (files.size < driveCompactThreshold || !driveLedger?.key || driveLedger.pending.length
+      || driveLedger.upload || driveConflicts().length) return false;
+  const oldIds = [...files];
+  if (oldIds.some(id => !driveLedger.seen.has(id))) return false;
+
+  driveCompacting = true;
+  driveRefreshUI();
+  try {
+    const downloaded = [];
+    for (let start = 0; start < oldIds.length; start += 6) {
+      try {
+        const batch = await Promise.all(oldIds.slice(start, start + 6).map(async id => [id, await driveDownload(token, key, id)]));
+        downloaded.push(...batch);
+      } catch (error) {
+        if (error.status === 404) return false;
+        throw error;
+      }
+    }
+
+    const batches = await driveInSaveQueue(async () => {
+      if (!driveLedger?.key || driveLedger.pending.length || driveLedger.upload
+          || driveConflicts().length || oldIds.some(id => !driveLedger.seen.has(id))) return null;
+      const checkLedger = structuredClone(driveLedger);
+      driveMerge(checkLedger, downloaded);
+      if (driveProjection(checkLedger, state).conflicts.length) return null;
+      const compacted = driveBuildCompactedEntries(checkLedger, downloaded.map(([, entries]) => entries));
+      return driveCompactBatches(compacted);
+    });
+    if (!batches) return false;
+
+    const newIds = [];
+    for (const entries of batches) {
+      const id = await driveGenerateId(token);
+      await driveUpload(token, key, id, entries);
+      newIds.push(id);
+    }
+
+    const committed = await driveInSaveQueue(async () => {
+      if (!driveLedger?.key) return false;
+      const ledger = structuredClone(driveLedger);
+      for (const id of newIds) ledger.seen.add(id);
+      ledger.initialized = true;
+      ledger.lastSync = new Date().toISOString();
+      await commitNotebook(state, ledger);
+      return true;
+    });
+    if (!committed) return false;
+
+    const removed = [];
+    let authError = null;
+    for (let start = 0; start < oldIds.length; start += 6) {
+      const slice = oldIds.slice(start, start + 6);
+      const results = await Promise.allSettled(slice.map(id => driveDelete(token, id)));
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') removed.push(slice[index]);
+        else if (result.reason?.status === 401 && !authError) authError = result.reason;
+      });
+      if (authError) break;
+    }
+    if (removed.length) {
+      await driveInSaveQueue(async () => {
+        if (!driveLedger?.key) return;
+        const ledger = structuredClone(driveLedger);
+        for (const id of removed) ledger.seen.delete(id);
+        await commitNotebook(state, ledger);
+      });
+    }
+    if (authError) throw authError;
+    return true;
+  } finally {
+    driveCompacting = false;
   }
 }
 
@@ -152,7 +248,7 @@ async function driveSynchronize(manual = false) {
   }
 }
 
-function driveSchedule(delay = 1800) {
+function driveSchedule(delay = 5000) {
   clearTimeout(driveTimer);
   if (navigator.onLine && driveLedger?.key && !driveLoginNeeded) {
     driveTimer = setTimeout(() => driveSynchronize(), delay);
@@ -269,6 +365,7 @@ function driveSyncPanel() {
       : button('connect', 'Conectar con Google Drive', unavailable, true);
   const summary = !navigator.onLine ? 'Sin conexión. Puedes seguir trabajando y los cambios se guardarán en esta computadora.'
     : driveMessage || (driveWorking ? 'Un momento…'
+    : driveCompacting ? 'Compactando historial en Google Drive…'
     : driveRunning ? 'Sincronizando con Google Drive…'
     : driveLoginNeeded ? 'Vuelve a conectar tu cuenta para enviar y recibir cambios.'
     : hasKey ? driveLedger.pending.length || !driveLedger.initialized
