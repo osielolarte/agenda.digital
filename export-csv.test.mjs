@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source = name => fs.readFileSync(new URL(name, import.meta.url), 'utf8');
+
+test('csvCell y buildCsv escapan texto, protegen contra fórmulas y usan BOM UTF-8 + CRLF', () => {
+  const c = vm.createContext({ Blob, URL, document: { createElement() {} }, toast() {} });
+  vm.runInContext(source('export-csv.js'), c);
+  assert.equal(c.csvCell('=SUM(A1)'), "'=SUM(A1)");
+  assert.equal(c.csvCell('+cmd'), `'+cmd`);
+  assert.equal(c.csvCell('-1+2'), `'-1+2`);
+  assert.equal(c.csvCell('@macro'), `'@macro`);
+  assert.equal(c.csvCell('\t123'), `'\t123`);
+  assert.equal(c.csvCell('Niño "4.º A", grupo'), '"Niño ""4.º A"", grupo"');
+  assert.equal(c.csvCell('Línea 1\nLínea 2'), '"Línea 1\nLínea 2"');
+  assert.equal(c.csvCell(null), '');
+  assert.equal(c.csvCell(0), '0');
+
+  const csv = c.buildCsv(['Alumno', 'Evaluación'], [['Ana, López', '=1+1']]);
+  assert.equal(csv.startsWith('\uFEFF'), true);
+  assert.equal(csv, '\uFEFFAlumno,Evaluación\r\n"Ana, López",\'=1+1\r\n');
+  assert.equal(c.csvFilename(['Asistencia', '4.º A', '2026-12']), 'Asistencia-4-A-2026-12.csv');
+});
+
+test('attendanceCsvData exporta matriz mensual con totales y días suspendidos', () => {
+  const state = {
+    active: 'g1',
+    groups: [{ id: 'g1', name: '4.º A', year: '2026-2027' }],
+    students: [
+      { id: 's1', group: 'g1', name: 'Ana López', listNumber: 1, active: true },
+      { id: 's2', group: 'g1', name: 'Luis Pérez', listNumber: 2, active: true },
+    ],
+    attendance: [
+      { group: 'g1', student: 's1', date: '2026-12-01', status: 'Presente' },
+      { group: 'g1', student: 's2', date: '2026-12-01', status: 'Falta' },
+    ],
+    suspendedDays: [{ group: 'g1', date: '2026-12-02', description: 'CTE' }],
+  };
+  const c = vm.createContext({
+    state,
+    group: () => state.groups[0],
+    students: (all = false) => state.students.filter(s => all || s.active !== false),
+    today: () => '2026-12-01',
+    document: { addEventListener() {} },
+    window: { addEventListener() {} },
+    Blob, URL, toast() {},
+  });
+  vm.runInContext([source('export-csv.js'), source('attendance.js')].join('\n'), c);
+  vm.runInContext("attendanceMonth='2026-12'", c);
+  const { filename, headers, rows } = c.attendanceCsvData();
+  assert.equal(filename, 'Asistencia-4-A-2026-12.csv');
+  assert.equal(headers[0], 'N.º');
+  assert.equal(headers[1], 'Alumno');
+  assert.deepEqual(Array.from(headers.slice(-6)), ['A', 'F', 'R', 'J', 'S', '%']);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0][1], 'Ana López');
+  assert.equal(rows[0][2], 'A');
+  assert.equal(rows[0][3], 'S');
+  assert.equal(rows[0].at(-1), '100%');
+  assert.equal(rows[1][2], 'F');
+  assert.equal(rows[1].at(-1), '0%');
+  assert.equal(rows[2][1], 'Presentes');
+  assert.equal(rows[2][2], 1);
+  assert.equal(rows[2][3], 'S');
+});
+
+test('evaluationCsvData exporta concentrado por periodo y general con celdas vacías limpias', () => {
+  const g = {
+    id: 'g1', name: '4.º A', year: '2026-2027', min: 5, max: 10, pass: 6,
+    assessment: {
+      version: 1,
+      periods: [
+        { id: 'p1', name: 'Primer periodo', start: '2026-08-31', end: '2026-11-30' },
+        { id: 'p2', name: 'Segundo periodo', start: '2026-12-01', end: '2027-03-31' },
+      ],
+      areas: [
+        { id: 'a1', name: 'Lenguajes', color: '#29624f', criteria: [{ id: 'c1', name: 'Tareas', weight: 100 }] },
+        { id: 'a2', name: 'Saberes', color: '#2c5c9c', criteria: [{ id: 'c2', name: 'Tareas', weight: 100 }] },
+      ],
+      cells: [
+        { student: 's1', period: 'p1', area: 'a1', criterion: 'c1', value: 9.5 },
+        { student: 's1', period: 'p1', area: 'a2', criterion: 'c2', value: 8.4 },
+      ],
+      scales: {},
+    },
+  };
+  const c = vm.createContext({
+    state: { active: 'g1', groups: [g], tasks: [] },
+    group: () => g,
+    students: () => [{ id: 's1', name: 'Ana López', listNumber: 1 }, { id: 's2', name: 'Luis Pérez', listNumber: 2 }],
+    today: () => '2026-12-06',
+    linkedTasks: () => [],
+    document: { addEventListener() {} },
+    Blob, URL, toast() {}, structuredClone,
+  });
+  vm.runInContext([source('export-csv.js'), source('evaluations.js')].join('\n'), c);
+
+  vm.runInContext("evaluationSummary='p1'", c);
+  const periodCsv = c.evaluationCsvData();
+  assert.equal(periodCsv.filename, 'Evaluaciones-4-A-Primer-periodo.csv');
+  assert.deepEqual(Array.from(periodCsv.headers), ['N.º', 'Alumno', 'Lenguajes', 'Saberes', 'Promedio del periodo']);
+  assert.deepEqual(Array.from(periodCsv.rows[0]), [1, 'Ana López', 10, 8, '8.9']);
+  assert.deepEqual(Array.from(periodCsv.rows[1]), [2, 'Luis Pérez', '', '', '']);
+  assert.deepEqual(Array.from(periodCsv.rows[2]), ['', 'Promedio del grupo', 10, 8, '8.9']);
+
+  vm.runInContext("evaluationSummary='all'", c);
+  const allCsv = c.evaluationCsvData();
+  assert.equal(allCsv.filename, 'Evaluaciones-4-A-General.csv');
+  assert.deepEqual(Array.from(allCsv.headers), ['N.º', 'Alumno', 'Primer periodo', 'Segundo periodo', 'Promedio general']);
+  assert.deepEqual(Array.from(allCsv.rows[0]), [1, 'Ana López', '8.9', '', 9]);
+  assert.deepEqual(Array.from(allCsv.rows[1]), [2, 'Luis Pérez', '', '', '']);
+  assert.deepEqual(Array.from(allCsv.rows[2]), ['', 'Promedio del grupo', '8.9', '', 9]);
+});
