@@ -92,7 +92,103 @@ function addGroup(editId){
 function splitName(name){const parts=String(name||'').trim().split(/\s+/);return {paternal:parts.length>1?parts.shift():'',maternal:parts.length>1?parts.shift():'',given:parts.join(' ')}}
 function nextNumber(){return Math.max(0,...students(true).map(s=>Number(s.listNumber)||0))+1}
 function addStudent(id){const old=state.students.find(s=>s.id===id)||{},parts=old.given!==undefined?old:splitName(old.name);const g=group();modal(id?'Editar alumno':'Agregar alumno',`<div class="group-grid">${field('Número de lista','listNumber','number',old.listNumber||nextNumber(),'required min="1" step="1"')}${field('Apellido paterno','paternal','text',parts.paternal||'','maxlength="70"')}${field('Apellido materno','maternal','text',parts.maternal||'','maxlength="70"')}${field('Nombre(s)','given','text',parts.given||'','required maxlength="100"')}${field('CURP','curp','text',old.curp||'','maxlength="18" pattern="[A-Za-z0-9]{18}" placeholder="18 caracteres (opcional)"')}${selectField('Sexo','sex',[['','Sin especificar'],['Femenino','Femenino'],['Masculino','Masculino']],old.sex||'')}${field('Fecha de nacimiento','birthDate','date',old.birthDate||'')}${field('Madre, padre o tutor','guardian','text',old.guardian||'','maxlength="140"')}${field('Teléfono de contacto','phone','tel',old.phone||'','maxlength="30"')}${g.groupType==='multi'?selectField('Grado del alumno','studentGrade',(g.grades||[]).map(n=>[String(n),n+'.º']),String(old.studentGrade||g.grades[0])):''}<div class="full-width">${area('Notas','notes',old.notes||'',false)}</div><label class="full-width check-label"><input type="checkbox" name="active" ${old.active!==false?'checked':''}>Alumno activo en el grupo (desmarca para dar de baja sin borrar su historial)</label>${id?`<div class="full-width"><button type="button" class="danger" data-delete-student="${esc(id)}">Eliminar alumno</button></div>`:''}</div>`,f=>{if(!f.given.trim())throw Error('Escribe el nombre del alumno');const listNumber=Number(f.listNumber);if(students(true).some(s=>s.id!==id&&s.listNumber===listNumber))throw Error('Ese número de lista ya está asignado');const details={...f,listNumber,paternal:f.paternal.trim(),maternal:f.maternal.trim(),given:f.given.trim(),curp:f.curp.trim().toUpperCase(),active:f.active==='on',name:[f.paternal,f.maternal,f.given].map(t=>t.trim()).filter(Boolean).join(' '),studentGrade:Number(f.studentGrade||g.grades?.[0]||1)};return change(s=>{if(id)Object.assign(s.students.find(a=>a.id===id),details);else s.students.push({id:uid(),group:s.active,...details})})});$('#dialog').classList.add('group-dialog')}
-function pasteStudents(){modal('Pegar lista de alumnos',`<p>Un alumno por renglón: <strong>apellido paterno, apellido materno y nombre</strong>. También puedes usar «Apellidos, Nombre». Si la línea empieza con número, se ignora.</p>${area('Lista de alumnos','names')}<label class="check-label"><input type="checkbox" name="numberInOrder" checked>Asignar número de lista en el orden pegado</label>`,f=>{let parsed=f.names.split(/\r?\n/).map(line=>line.replace(/^\s*\d+[.)\-\s]+/,'').trim()).filter(Boolean).map(line=>{if(line.includes(',')){const [last,...given]=line.split(',');const surnames=last.trim().split(/\s+/);return {paternal:surnames.shift()||'',maternal:surnames.join(' '),given:given.join(' ').trim()}}return splitName(line)});if(!parsed.length||parsed.some(s=>!s.given))throw Error('Revisa que cada línea incluya el nombre del alumno');if(parsed.length>500)throw Error('Puedes agregar hasta 500 alumnos por lista');if(f.numberInOrder!=='on')parsed.sort((a,b)=>[a.paternal,a.maternal,a.given].join(' ').localeCompare([b.paternal,b.maternal,b.given].join(' '),'es'));const first=nextNumber();return change(s=>parsed.forEach((p,i)=>s.students.push({id:uid(),group:s.active,...p,name:[p.paternal,p.maternal,p.given].filter(Boolean).join(' '),listNumber:first+i,curp:'',guardian:'',phone:'',notes:'',active:true,studentGrade:group().grades?.[0]||1})))})}
+function normalizeBirthDate(raw){
+ const v=String(raw||'').trim();
+ let year,month,day;
+ let m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+ if(m){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
+ else if((m=/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(v))){day=Number(m[1]);month=Number(m[2]);year=Number(m[3]);}
+ else return '';
+ const d=new Date(year,month-1,day);
+ if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return '';
+ return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+function normalizeSex(raw){
+ const v=String(raw||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ if(['f','femenino','mujer','nina'].includes(v))return 'Femenino';
+ if(['m','h','masculino','hombre','nino','varon'].includes(v))return 'Masculino';
+ return '';
+}
+function parseNameEntry(text){
+ const clean=String(text||'').trim();
+ if(clean.includes(',')){const [last,...given]=clean.split(',');const surnames=last.trim().split(/\s+/);return {paternal:surnames.shift()||'',maternal:surnames.join(' '),given:given.join(' ').trim()}}
+ return splitName(clean);
+}
+function detectPasteHeader(cells){
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const map={};
+ const patterns=[
+  ['listNumber',/^(no|n\.?o\.?|num|numero|#|lista)$/],
+  ['paternal',/^(apellido paterno|paterno|primer apellido|ap\.? paterno)$/],
+  ['maternal',/^(apellido materno|materno|segundo apellido|ap\.? materno)$/],
+  ['given',/^(nombre|nombres|nombre\(s\))$/],
+  ['fullName',/^(alumno|alumno\(a\)|nombre completo)$/],
+  ['curp',/^curp$/],
+  ['birthDate',/^(fecha de nacimiento|nacimiento|f\.?\s*nac\.?|fecha nac\.?)$/],
+  ['sex',/^(sexo|genero)$/],
+  ['guardian',/^(tutor|madre.*tutor|padre.*tutor|madre, padre o tutor)$/],
+  ['phone',/^(telefono|tel\.?|celular|contacto)$/],
+  ['notes',/^(notas|observaciones)$/]
+ ];
+ cells.forEach((cell,idx)=>{const val=norm(cell);for(const [key,rx] of patterns){if(map[key]===undefined&&rx.test(val)){map[key]=idx;break}}});
+ return Object.keys(map).length>=2&&(map.given!==undefined||map.fullName!==undefined)?map:null;
+}
+function parsePastedStudents(raw){
+ const lines=String(raw||'').split(/\r?\n/).map(l=>l.trimEnd()).filter(l=>l.trim());
+ if(!lines.length)return [];
+ if(!lines.some(l=>l.includes('\t'))){
+  return lines.map(line=>line.replace(/^\s*\d+[.)\-\s]+/,'').trim()).filter(Boolean).map(line=>{
+   const p=parseNameEntry(line);
+   return {...p,name:[p.paternal,p.maternal,p.given].filter(Boolean).join(' '),curp:'',birthDate:'',sex:'',guardian:'',phone:'',notes:''};
+  });
+ }
+ const rows=lines.map(l=>l.split('\t').map(c=>c.trim()));
+ const header=detectPasteHeader(rows[0]);
+ const dataRows=header?rows.slice(1):rows;
+ return dataRows.filter(cells=>cells.some(Boolean)).map(cells=>{
+  if(header){
+   const get=k=>header[k]!==undefined?(cells[header[k]]||'').trim():'';
+   let paternal=get('paternal'),maternal=get('maternal'),given=get('given');
+   if(!paternal&&!maternal&&get('fullName')){const p=parseNameEntry(get('fullName'));paternal=p.paternal;maternal=p.maternal;given=p.given;}
+   else if(!paternal&&!maternal&&given&&given.includes(',')){const p=parseNameEntry(given);paternal=p.paternal;maternal=p.maternal;given=p.given;}
+   return {paternal,maternal,given,name:[paternal,maternal,given].filter(Boolean).join(' '),curp:get('curp').toUpperCase(),birthDate:normalizeBirthDate(get('birthDate')),sex:normalizeSex(get('sex')),guardian:get('guardian'),phone:get('phone'),notes:get('notes')};
+  }
+  const rest=[...cells];
+  if(rest.length>1&&/^\d{1,3}[.)]?$/.test(rest[0]))rest.shift();
+  let curp='',birthDate='',sex='',phone='',firstTyped=-1;
+  const textBefore=[],textAfter=[];
+  rest.forEach(cell=>{
+   if(!cell)return;
+   if(!curp&&/^[A-Za-z]{4}\d{6}[A-Za-z0-9]{8}$/.test(cell)){curp=cell.toUpperCase();if(firstTyped<0)firstTyped=1;return;}
+   const bd=normalizeBirthDate(cell);
+   if(!birthDate&&bd){birthDate=bd;if(firstTyped<0)firstTyped=1;return;}
+   const sx=normalizeSex(cell);
+   if(!sex&&sx){sex=sx;if(firstTyped<0)firstTyped=1;return;}
+   if(!phone&&/^[+\d()\s-]{7,20}$/.test(cell)&&cell.replace(/\D/g,'').length>=7){phone=cell;if(firstTyped<0)firstTyped=1;return;}
+   if(firstTyped<0)textBefore.push(cell);else textAfter.push(cell);
+  });
+  let nameParts={paternal:'',maternal:'',given:''};
+  if(textBefore.length>=3){nameParts={paternal:textBefore[0],maternal:textBefore[1],given:textBefore[2]};if(textBefore.length>3)textAfter.unshift(...textBefore.slice(3));}
+  else if(textBefore.length===2){nameParts={paternal:textBefore[0],maternal:'',given:textBefore[1]};}
+  else if(textBefore.length===1){nameParts=parseNameEntry(textBefore[0]);}
+  return {...nameParts,name:[nameParts.paternal,nameParts.maternal,nameParts.given].filter(Boolean).join(' '),curp,birthDate,sex,guardian:textAfter[0]||'',phone,notes:textAfter.slice(1).join(' · ')};
+ });
+}
+function pasteStudents(){
+ modal('Pegar lista de alumnos',`<p>Pega un alumno por renglón (<strong>apellido paterno, apellido materno y nombre</strong> o «Apellidos, Nombre») o copia varias columnas directo desde <strong>Excel / Hojas de cálculo</strong> (nombre, CURP, nacimiento, sexo, tutor y teléfono).</p>${area('Lista de alumnos','names')}<p id="paste-preview" class="attendance-help" role="status"></p><label class="check-label"><input type="checkbox" name="numberInOrder" checked>Asignar número de lista en el orden pegado</label>`,f=>{
+  const parsed=parsePastedStudents(f.names);
+  if(!parsed.length||parsed.some(s=>!s.given))throw Error('Revisa que cada línea incluya el nombre del alumno');
+  if(parsed.length>500)throw Error('Puedes agregar hasta 500 alumnos por lista');
+  if(f.numberInOrder!=='on')parsed.sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  const first=nextNumber();
+  return change(s=>parsed.forEach((p,i)=>s.students.push({id:uid(),group:s.active,...p,listNumber:first+i,active:true,studentGrade:group().grades?.[0]||1})));
+ });
+ $('#form').elements.names.oninput=e=>{
+  const parsed=parsePastedStudents(e.target.value);
+  const extras=parsed.filter(p=>p.curp||p.birthDate||p.sex||p.guardian||p.phone).length;
+  $('#paste-preview').textContent=parsed.length?`${parsed.length} alumno(s) detectados${extras?` · ${extras} con datos adicionales (CURP, nacimiento, tutor o teléfono)`:''}.`:'';
+ };
+}
 function renumberStudents(){const list=students(true).sort((a,b)=>a.name.localeCompare(b.name,'es',{sensitivity:'base'}));if(confirm('¿Renumerar por apellido a todos los alumnos del grupo, incluidos los dados de baja?'))return change(s=>list.forEach((student,i)=>s.students.find(a=>a.id===student.id).listNumber=i+1))}
 function addEvaluation(){const g=group();modal('Nueva evaluación',field('Nombre de la evaluación','title','text','','required maxlength="140"')+selectField('Campo formativo','area',[['Lenguajes','Lenguajes'],['Saberes y pensamiento científico','Saberes y pensamiento científico'],['Ética, naturaleza y sociedades','Ética, naturaleza y sociedades'],['De lo humano y lo comunitario','De lo humano y lo comunitario']])+selectField('Periodo','period',[['1','Periodo 1'],['2','Periodo 2'],['3','Periodo 3']])+field('Fecha','date','date',today(),'required'),f=>change(s=>s.evaluations.push({id:uid(),group:s.active,...f,min:g.min,max:g.max,pass:g.pass,grades:{}})))}
 function pageHeading(title,sub,action=''){return `<div class="page-top"><div><div class="eyebrow">${esc(group()?.name||'MI ESPACIO DOCENTE')}</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>${action}</div>`}
