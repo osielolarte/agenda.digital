@@ -397,6 +397,32 @@ function togglePrivacyMode(force){
 }
 function connection(){$('#connection').textContent=driveHeader()}window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('#install').hidden=false});$('#install').onclick=async()=>{await installEvent?.prompt();$('#install').hidden=true};$('#privacy-toggle')?.addEventListener?.('click',()=>togglePrivacyMode());
 let swWaitingWorker=null,swUpdateRequested=false,swReloading=false;
+const COLOR_MODE_KEY='agenda-color-mode';
+function readColorMode(){
+ try{const v=typeof localStorage!=='undefined'?localStorage.getItem(COLOR_MODE_KEY):null;return ['auto','light','dark'].includes(v)?v:'auto'}catch{return 'auto'}
+}
+function resolveColorScheme(mode,systemDark=!!matchMedia?.('(prefers-color-scheme: dark)')?.matches){
+ if(mode==='dark'||mode==='light')return mode;
+ return systemDark?'dark':'light';
+}
+function updateMetaThemeColor(theme=document.documentElement?.dataset?.theme||'blue',colorMode=document.documentElement?.dataset?.colorMode||'light'){
+ const color=colorMode==='dark'?(theme==='plum'?'#1B1520':'#121C22'):(theme==='plum'?'#704266':'#24566B');
+ document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);
+}
+function applyColorMode(mode=readColorMode(),persistChoice=true){
+ const normalized=['auto','light','dark'].includes(mode)?mode:'auto';
+ if(persistChoice){try{if(typeof localStorage!=='undefined')localStorage.setItem(COLOR_MODE_KEY,normalized)}catch{}}
+ const resolved=resolveColorScheme(normalized);
+ if(document.documentElement?.dataset)document.documentElement.dataset.colorMode=resolved;
+ const select=$('#color-mode');
+ if(select)select.value=normalized;
+ updateMetaThemeColor(document.documentElement?.dataset?.theme||'blue',resolved);
+ return resolved;
+}
+$('#color-mode')?.addEventListener?.('change',e=>applyColorMode(e.target.value,true));
+const darkMediaQuery=matchMedia?.('(prefers-color-scheme: dark)');
+darkMediaQuery?.addEventListener?.('change',()=>{if(readColorMode()==='auto')applyColorMode('auto',false)});
+applyColorMode(readColorMode(),false);
 function showUpdateBanner(worker){
  swWaitingWorker=worker;
  let banner=$('#update-banner');
@@ -440,7 +466,7 @@ document.addEventListener('DOMContentLoaded',()=>{(async()=>{try{db=await openDB
 
 function navigationIcon(name){const paths={'Inicio':'M3 10l9-7 9 7 M5 9v12h14V9 M9 21v-8h6v8','Alumnos':'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 4a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.9','Asistencia':'M8 2v4 M16 2v4 M3 10h18 M8 15l3 3 5-5','Evaluaciones':'M7 17v-4 M12 17V7 M17 17v-7','Tareas':'M8 7h8 M8 12h8 M8 17h4','Incidencias':'M12 8v5 M12 17h.01 M12 3L2 21h20z','Cumpleaños':'M3 12h18v9H3z M5 12V8h14v4 M8 8V5 M12 8V5 M16 8V5','Sincronización':'M3 8h16m-4-4 4 4-4 4M21 16H5m4-4-4 4 4 4','Importar y exportar':'M8 3v13 M4 7l4-4 4 4 M16 21V8 M12 17l4 4 4-4'};const box=['Asistencia','Evaluaciones','Tareas'].includes(name)?'<rect x="3" y="4" width="18" height="18" rx="3"/>':'';const circle=name==='Alumnos'?'<circle cx="9" cy="7" r="4"/>':'';return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+box+circle+'<path d="'+(paths[name]||'')+'"/></svg>'}
 
-function renderTeacher(){const g=group(),gender=g?.teacherGender;const theme=['blue','plum'].includes(g?.teacherTheme)?g.teacherTheme:gender==='female'?'plum':'blue';document.documentElement.dataset.theme=theme;const themeColor=theme==='plum'?'#704266':'#24566B';document.querySelector('meta[name="theme-color"]')?.setAttribute('content',themeColor);const label=gender==='female'?'Maestra':gender==='male'?'Maestro':'Docente';const symbol=gender==='female'?'👩‍🏫':gender==='male'?'👨‍🏫':'🧑‍🏫';$('#teacher-avatar').textContent=symbol;$('#teacher-avatar').setAttribute('aria-label',label);$('#teacher-name').textContent=g?.teacher?.trim()||'Mi espacio docente';$('#teacher-role').textContent=g?.teacher?.trim()?label+' de grupo':'Datos en este dispositivo';}
+function renderTeacher(){const g=group(),gender=g?.teacherGender;const theme=['blue','plum'].includes(g?.teacherTheme)?g.teacherTheme:gender==='female'?'plum':'blue';document.documentElement.dataset.theme=theme;updateMetaThemeColor(theme,document.documentElement?.dataset?.colorMode||'light');const label=gender==='female'?'Maestra':gender==='male'?'Maestro':'Docente';const symbol=gender==='female'?'👩‍🏫':gender==='male'?'👨‍🏫':'🧑‍🏫';$('#teacher-avatar').textContent=symbol;$('#teacher-avatar').setAttribute('aria-label',label);$('#teacher-name').textContent=g?.teacher?.trim()||'Mi espacio docente';$('#teacher-role').textContent=g?.teacher?.trim()?label+' de grupo':'Datos en este dispositivo';}
 
 
 
