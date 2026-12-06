@@ -113,3 +113,50 @@ test('evaluationCsvData exporta concentrado por periodo y general con celdas vac
   assert.deepEqual(Array.from(allCsv.rows[1]), [2, 'Luis Pérez', '', '', '']);
   assert.deepEqual(Array.from(allCsv.rows[2]), ['', 'Promedio del grupo', '8.9', '', 9]);
 });
+
+test('studentsCsvData y buildGuardiansPrintHtml exportan alumnos y generan lista de firmas para juntas', () => {
+  const noopEl = { classList: { toggle() {}, remove() {}, add() {} }, setAttribute() {}, getAttribute: () => 'false' };
+  const c = vm.createContext({
+    crypto: { randomUUID: () => 'u1' },
+    indexedDB: {},
+    matchMedia: () => ({ matches: false }),
+    window: { addEventListener() {} },
+    document: { addEventListener() {}, querySelector: () => noopEl },
+    structuredClone,
+    FormData: class {},
+    Blob, URL, toast() {},
+  });
+  vm.runInContext([source('export-csv.js'), source('app.js')].join('\n'), c);
+  vm.runInContext(`
+    state = {
+      version: 1,
+      active: 'g1',
+      groups: [{ id: 'g1', name: '4.º A', year: '2026-2027', school: 'Esc. <Primaria>', teacher: 'Mtra. Luz', groupType: 'single', min: 5, max: 10, pass: 6 }],
+      students: [
+        { id: 's1', group: 'g1', listNumber: 1, name: 'Ana López', curp: 'CURP1', birthDate: '2016-05-01', sex: 'Femenino', guardian: '=Tutor <Uno>', phone: '5512345678', notes: 'Lentes', active: true },
+        { id: 's2', group: 'g1', listNumber: 2, name: 'Carlos Ruiz', guardian: 'Tutor Dos', phone: '5599999999', active: false },
+      ],
+      attendance: [], evaluations: [], tasks: [], records: [],
+    };
+  `, c);
+
+  const csv = c.studentsCsvData();
+  assert.equal(csv.filename, 'Alumnos-4-A.csv');
+  assert.deepEqual(Array.from(csv.headers), ['N.º', 'Alumno', 'Estado', 'CURP', 'Fecha de nacimiento', 'Sexo', 'Tutor', 'Teléfono', 'Notas']);
+  assert.equal(csv.rows.length, 2);
+  assert.equal(csv.rows[0][2], 'Activo');
+  assert.equal(csv.rows[1][2], 'Baja');
+  assert.match(c.buildCsv(csv.headers, csv.rows), /'=Tutor <Uno>/);
+
+  const guardiansDefault = c.buildGuardiansPrintHtml();
+  assert.match(guardiansDefault, /Lista de asistencia y firmas/);
+  assert.match(guardiansDefault, /Esc\. &lt;Primaria&gt;/);
+  assert.match(guardiansDefault, /Ana López/);
+  assert.match(guardiansDefault, /5512345678/);
+  assert.doesNotMatch(guardiansDefault, /Carlos Ruiz/);
+  assert.match(guardiansDefault, /<th>Firma<\/th>/);
+
+  const guardiansCustom = c.buildGuardiansPrintHtml({ includeInactive: true, includePhone: false });
+  assert.match(guardiansCustom, /Carlos Ruiz/);
+  assert.doesNotMatch(guardiansCustom, /5512345678/);
+});

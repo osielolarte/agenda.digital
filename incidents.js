@@ -5,10 +5,31 @@ let incidentStudentFilter='',incidentStateFilter='',incidentGroup='';
 function groupIncidents(){return state.records.filter(r=>r.group===state.active&&r.type==='Incidencias')}
 function nextIncidentFolio(records=groupIncidents()){const used=new Set(records.map(r=>r.folio));let n=1;while(used.has(n))n++;return n}
 function incidentFolio(record){return String(record.folio||'—').padStart(4,'0')}
-function incidentsView(){
+function filteredIncidentsList(){
  if(incidentGroup!==state.active){incidentGroup=state.active;incidentStudentFilter='';incidentStateFilter=''}
- const all=groupIncidents(),list=all.filter(r=>(!incidentStudentFilter||r.student===incidentStudentFilter)&&(!incidentStateFilter||r.status===incidentStateFilter)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.time||'').localeCompare(a.time||'')||(b.folio||0)-(a.folio||0));
- return pageHeading('Incidencias',`${all.length} registradas · ${all.filter(r=>r.status!=='Cerrada').length} pendientes`)+`<div class="toolbar"><select id="incident-student-filter" aria-label="Filtrar incidencias por alumno"><option value="">Todos los alumnos</option>${students(true).map(s=>`<option value="${esc(s.id)}" ${incidentStudentFilter===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select><select id="incident-state-filter" aria-label="Filtrar incidencias por estado"><option value="">Cualquier estado</option>${incidentStates.map(value=>`<option ${incidentStateFilter===value?'selected':''}>${value}</option>`).join('')}</select><button class="primary" data-new-incident ${students(true).length?'':'disabled'}>Nueva incidencia</button></div>${list.length?list.map(r=>`<section class="panel incident-card"><div><span class="badge">Folio ${incidentFolio(r)}</span><h2>${esc(studentName(r.student))}</h2><p>${esc(r.date)} · ${esc(r.time||'—')} · ${esc(r.status||'Abierta')}</p><p class="incident-text">${esc(r.body)}</p></div><div class="actions"><button data-edit-incident="${esc(r.id)}">Editar</button><button data-print-incident="${esc(r.id)}">Imprimir</button><button class="danger" data-delete-incident="${esc(r.id)}">Eliminar</button></div></section>`).join(''):empty('Sin incidencias',students(true).length?'No hay incidencias con estos filtros.':'Agrega alumnos para registrar incidencias.')}`;
+ const all=groupIncidents();
+ const list=all.filter(r=>(!incidentStudentFilter||r.student===incidentStudentFilter)&&(!incidentStateFilter||r.status===incidentStateFilter)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.time||'').localeCompare(a.time||'')||(b.folio||0)-(a.folio||0));
+ return {all,list};
+}
+function incidentsView(){
+ const {all,list}=filteredIncidentsList();
+ return pageHeading('Incidencias',`${all.length} registradas · ${all.filter(r=>r.status!=='Cerrada').length} pendientes`)+`<div class="toolbar"><select id="incident-student-filter" aria-label="Filtrar incidencias por alumno"><option value="">Todos los alumnos</option>${students(true).map(s=>`<option value="${esc(s.id)}" ${incidentStudentFilter===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select><select id="incident-state-filter" aria-label="Filtrar incidencias por estado"><option value="">Cualquier estado</option>${incidentStates.map(value=>`<option ${incidentStateFilter===value?'selected':''}>${value}</option>`).join('')}</select><button class="primary" data-new-incident ${students(true).length?'':'disabled'}>Nueva incidencia</button><button data-incidents-csv ${list.length?'':'disabled'}>Exportar CSV</button></div>${list.length?list.map(r=>`<section class="panel incident-card"><div><span class="badge">Folio ${incidentFolio(r)}</span><h2>${esc(studentName(r.student))}</h2><p>${esc(r.date)} · ${esc(r.time||'—')} · ${esc(r.status||'Abierta')}</p><p class="incident-text">${esc(r.body)}</p></div><div class="actions"><button data-edit-incident="${esc(r.id)}">Editar</button><button data-print-incident="${esc(r.id)}">Imprimir</button><button class="danger" data-delete-incident="${esc(r.id)}">Eliminar</button></div></section>`).join(''):empty('Sin incidencias',students(true).length?'No hay incidencias con estos filtros.':'Agrega alumnos para registrar incidencias.')}`;
+}
+function incidentsCsvData(){
+ const g=group();
+ const {list}=filteredIncidentsList();
+ const headers=['Folio','Fecha','Hora','Alumno','Estado','Situaciones','Descripción','Acciones','Acuerdos','Seguimiento'];
+ const rows=list.map(r=>{
+  const situ=[...(r.situations||[]),...(r.otherSituation?[`Otro: ${r.otherSituation}`]:[])].join('; ');
+  const follow=(r.followup||[]).map(n=>`${n.date}: ${n.text}`).join(' | ');
+  return [incidentFolio(r),r.date||'',r.time||'',studentName(r.student),r.status||'Abierta',situ,r.body||'',r.actions||'',r.agreements||'',follow];
+ });
+ return {filename:csvFilename(['Incidencias',g?.name]),headers,rows};
+}
+async function exportIncidentsCsv(){
+ if(typeof saveQueue!=='undefined')await saveQueue;
+ const {filename,headers,rows}=incidentsCsvData();
+ downloadCsv(filename,headers,rows);
 }
 function editIncident(id){
  const old=groupIncidents().find(r=>r.id===id),g=group(),now=new Date(),time=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
@@ -27,4 +48,4 @@ function incidentPrintContent(record){
 }
 async function printIncident(id){await saveQueue;const record=groupIncidents().find(r=>r.id===id);if(!record)return;$('#attendance-print')?.remove();const print=document.createElement('section');print.id='attendance-print';print.className='general-report-print incident-report-print';print.innerHTML='<style media="print">@page{size:letter portrait;margin:10mm}</style>'+incidentPrintContent(record);document.body.appendChild(print);await fitGeneralReportToPage(print);document.body.classList.add('attendance-printing');window.print()}
 document.addEventListener('change',e=>{if(e.target.id==='incident-student-filter'){incidentStudentFilter=e.target.value;render()}else if(e.target.id==='incident-state-filter'){incidentStateFilter=e.target.value;render()}});
-document.addEventListener('click',async e=>{const el=e.target.closest('button');if(!el)return;if(el.hasAttribute('data-new-incident')){await saveQueue;editIncident()}else if(el.dataset.editIncident){await saveQueue;editIncident(el.dataset.editIncident)}else if(el.dataset.printIncident)await printIncident(el.dataset.printIncident);else if(el.dataset.deleteIncident&&confirm('¿Eliminar esta incidencia?'))await change(s=>s.records=s.records.filter(r=>r.id!==el.dataset.deleteIncident))});
+document.addEventListener('click',async e=>{const el=e.target.closest('button');if(!el)return;if(el.hasAttribute('data-new-incident')){await saveQueue;editIncident()}else if(el.hasAttribute('data-incidents-csv')){await exportIncidentsCsv()}else if(el.dataset.editIncident){await saveQueue;editIncident(el.dataset.editIncident)}else if(el.dataset.printIncident)await printIncident(el.dataset.printIncident);else if(el.dataset.deleteIncident&&confirm('¿Eliminar esta incidencia?'))await change(s=>s.records=s.records.filter(r=>r.id!==el.dataset.deleteIncident))});
