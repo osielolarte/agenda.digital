@@ -36,8 +36,10 @@ async function exportEncryptedBackup(){
  flushTaskInputs();await saveQueue;
  modal('Crear respaldo cifrado','<p>Elige una contraseña y consérvala en un gestor de contraseñas. La Agenda no la guarda ni puede recuperarla.</p>'+field('Contraseña (mínimo 12 caracteres)','password','password','','required minlength="12" maxlength="1024" autocomplete="new-password"')+field('Confirmar contraseña','confirmation','password','','required minlength="12" maxlength="1024" autocomplete="new-password"'),async f=>{
   if(f.password!==f.confirmation)throw Error('Las contraseñas no coinciden');await saveQueue;
-  const encrypted=await encryptBackup(state,f.password),blob=new Blob([JSON.stringify(encrypted)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=`Respaldo-agenda-${today()}.json`;try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}return true;
+  const backupDate=today();
+  const {lastBackupDate:_ignored,...payload}=state;
+  const encrypted=await encryptBackup(payload,f.password),blob=new Blob([JSON.stringify(encrypted)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`Respaldo-agenda-${backupDate}.json`;try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}await change(s=>{s.lastBackupDate=backupDate});return true;
  },'Descarga solicitada. Verifica y conserva el respaldo cifrado.');$('#form button[type=submit]').textContent='Descargar cifrado';
 }
 async function restoreBackupData(data,legacy=false){
