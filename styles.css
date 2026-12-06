@@ -318,6 +318,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
 .dashboard-alert-item small{display:block;color:var(--agenda-muted);margin-top:2px}
 .dashboard-alert-card .actions{margin-top:auto}
 @media(max-width:900px){.dashboard-alerts-grid{grid-template-columns:1fr}}
+.update-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 36px;background:var(--agenda-soft);color:var(--agenda-primary);border-bottom:1px solid var(--agenda-border);font-size:.875rem;font-weight:600}
+.update-banner .actions{margin:0}
+@media(max-width:700px){.update-banner{padding:12px 18px}}
+@media print{.update-banner{display:none!important}}
 @media print{
  body.attendance-printing #attendance-print.general-report-print.general-report-batch{height:auto;overflow:visible;break-inside:auto;page-break-inside:auto}
  #attendance-print.general-report-print.general-report-batch .general-report-page{position:relative;width:195.9mm;height:258mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}

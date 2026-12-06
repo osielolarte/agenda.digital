@@ -18,10 +18,11 @@ function worker({ online = true } = {}) {
     delete: async key => { deleted.push(key); return true; },
   };
   const scope = 'https://ejemplo.test/';
-  const self = { registration: { scope }, clients: { claim: async () => {} }, skipWaiting: async () => {}, addEventListener: (name, handler) => { handlers[name] = handler; } };
+  let skipWaitingCalls = 0;
+  const self = { registration: { scope }, clients: { claim: async () => {} }, skipWaiting: async () => { skipWaitingCalls++; }, addEventListener: (name, handler) => { handlers[name] = handler; } };
   const fetch = async request => { if (!online) throw Error('Sin red'); return { ok: true, type: 'basic', url: request.url, clone() { return this; } }; };
   vm.runInNewContext(fs.readFileSync(new URL('./sw.js', import.meta.url), 'utf8'), { self, caches, fetch, URL, Response });
-  return { handlers, deleted, stored };
+  return { handlers, deleted, stored, getSkipWaitingCalls: () => skipWaitingCalls };
 }
 function event(request) {
   const promises = [];
@@ -47,4 +48,65 @@ test('el worker no intercepta rutas ajenas ni consultas', () => {
     w.handlers.fetch(e);
     assert.equal(e.response, undefined);
   }
+});
+
+test('la instalación espera confirmación y solo ejecuta skipWaiting al recibir SKIP_WAITING', async () => {
+  const w = worker();
+  const install = event(); w.handlers.install(install); await install.done();
+  assert.equal(w.getSkipWaitingCalls(), 0);
+  w.handlers.message?.({ data: { type: 'OTHER' } });
+  assert.equal(w.getSkipWaitingCalls(), 0);
+  w.handlers.message?.({ data: { type: 'SKIP_WAITING' } });
+  assert.equal(w.getSkipWaitingCalls(), 1);
+});
+
+test('watchServiceWorkerRegistration avisa de actualización, guarda pendientes y solo recarga la pestaña que actualizó', async () => {
+  const appSource = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  let flushed = 0, reloads = 0;
+  const posted = [], swListeners = {};
+  const banner = { id: 'update-banner', className: '', hidden: true, innerHTML: '', remove() { this.hidden = true; } };
+  const workspace = { insertBefore(node) { elements.set('#update-banner', node); } };
+  const header = { nextSibling: null };
+  const elements = new Map([
+    ['#dialog', { open: false, close() {}, showModal() {}, classList: { remove() {}, add() {} } }],
+    ['#form', { elements: {}, onchange: null, onsubmit: null, querySelector: () => ({}), querySelectorAll: () => [] }],
+    ['#new-group', {}], ['#close', {}], ['#cancel', {}],
+    ['#menu', { setAttribute() {}, getAttribute() { return 'false'; } }],
+    ['#sidebar', { classList: { toggle() {} }, inert: false }],
+    ['#import', {}], ['#install', {}],
+    ['.workspace', workspace], ['header', header],
+  ]);
+  const c = vm.createContext({
+    crypto: { randomUUID: () => 'uuid-1' },
+    indexedDB: {},
+    matchMedia: () => ({ matches: false }),
+    window: { addEventListener() {} },
+    document: {
+      addEventListener() {},
+      querySelector: s => elements.get(s) || null,
+      createElement: () => banner,
+    },
+    location: { reload() { reloads++; } },
+    flushTaskInputs: () => { flushed++; },
+    saveQueue: Promise.resolve(),
+    structuredClone,
+  });
+  vm.runInContext(appSource, c);
+  const waitingWorker = { state: 'installed', postMessage(msg) { posted.push(msg); }, addEventListener() {} };
+  const registration = { waiting: waitingWorker, addEventListener() {} };
+  const swContainer = { controller: {}, addEventListener(name, fn) { swListeners[name] = fn; } };
+
+  c.watchServiceWorkerRegistration(registration, swContainer);
+  assert.ok(elements.get('#update-banner'));
+  assert.equal(banner.hidden, false);
+  assert.match(banner.innerHTML, /Actualizar ahora/);
+
+  swListeners.controllerchange();
+  assert.equal(reloads, 0);
+
+  await c.applyServiceWorkerUpdate();
+  assert.equal(flushed, 1);
+  assert.deepEqual(Array.from(posted, m => m.type), ['SKIP_WAITING']);
+  swListeners.controllerchange();
+  assert.equal(reloads, 1);
 });
