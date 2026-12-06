@@ -46,6 +46,25 @@ function refreshTaskGradeSummary(){const task=state.tasks.find(t=>t.id===selecte
 function saveTaskInput(input){if(taskPeriodClosed(state.tasks.find(t=>t.id===input.dataset.taskId))){toast('Reabre el periodo en Configurar para modificar esta actividad.');render();return;}if(!input.validity.valid){input.classList.add('invalid-grade');if($('#task-save-status'))$('#task-save-status').textContent='Revisa la nota: debe estar dentro del rango, con máximo un decimal.';return}input.classList.remove('invalid-grade');const id=input.dataset.taskId,student=input.dataset.taskStudent,score=input.classList.contains('task-score'),value=input.value;const operation=saveQueue.then(async()=>{const next=structuredClone(state),task=next.tasks.find(t=>t.id===id);if(!task)return;if(taskPeriodClosed(task,next)){toast('Reabre el periodo en Configurar para modificar esta actividad.');return;}normalizeTasks(next);if(score){if(value==='')delete task.grades[student];else task.grades[student]=Number(value);applyDeliveryGrades(task)}else task.notes[student]=value;try{await persist(next);refreshTaskGradeSummary();for(const el of document.querySelectorAll('.task-score,.task-note')){if(el!==document.activeElement&&el.dataset.taskId===id&&el.dataset.taskStudent===student)el.value=el.classList.contains('task-score')?(task.grades[student]??''):(task.notes[student]||'')}refreshEvaluationTotals();if($('#task-save-status'))$('#task-save-status').textContent='Guardado · Evaluaciones actualizadas'}catch(error){toast(error.staleNotebook ? error.message : 'No se pudo guardar. Conserva esta ventana y vuelve a intentarlo.')}});saveQueue=operation.catch(()=>{});return operation}
 const pendingTaskInputs=new Map();
 function flushTaskInputs(){for(const [input,timer] of pendingTaskInputs){clearTimeout(timer);pendingTaskInputs.delete(input);saveTaskInput(input)}}
+function findAdjacentTaskInput(inputs,current,direction){
+ const index=inputs.indexOf(current);
+ if(index<0)return null;
+ for(let i=index+direction;i>=0&&i<inputs.length;i+=direction){
+  const candidate=inputs[i];
+  if(!candidate.readOnly&&!candidate.disabled)return candidate;
+ }
+ return null;
+}
+document.addEventListener('keydown',e=>{
+ const target=e.target;
+ if(!target?.classList||(!target.classList.contains('task-score')&&!target.classList.contains('task-note')))return;
+ const dir=e.key==='Enter'?(e.shiftKey?-1:1):e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
+ if(!dir)return;
+ e.preventDefault();
+ const selector=target.classList.contains('task-score')?'.task-score':'.task-note';
+ const next=findAdjacentTaskInput(Array.from(document.querySelectorAll(selector)),target,dir);
+ if(next){next.focus();if(typeof next.select==='function')next.select();}
+});
 document.addEventListener('input',e=>{const input=e.target;if(!input.classList.contains('task-score')&&!input.classList.contains('task-note'))return;clearTimeout(pendingTaskInputs.get(input));pendingTaskInputs.set(input,setTimeout(()=>{pendingTaskInputs.delete(input);saveTaskInput(input)},450));if($('#task-save-status'))$('#task-save-status').textContent='Guardando cambios…'});
 document.addEventListener('focusout',e=>{const input=e.target;if(!pendingTaskInputs.has(input))return;clearTimeout(pendingTaskInputs.get(input));pendingTaskInputs.delete(input);saveTaskInput(input)});
 document.addEventListener('click',flushTaskInputs,true);

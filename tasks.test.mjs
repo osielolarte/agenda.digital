@@ -100,3 +100,17 @@ test('concentrados admiten todos los tipos de actividad y el modo general all',(
  const withoutKind=c.taskPrintDescriptions(allBatches[0].entries);
  assert.doesNotMatch(withoutKind,/· Examen/);
 });
+
+test('findAdjacentTaskInput navega entre alumnos saltando campos readonly o deshabilitados',()=>{
+ const c=context([]);
+ const inputs=[
+  {id:'a0',readOnly:false,disabled:false},
+  {id:'a1',readOnly:true,disabled:false},
+  {id:'a2',readOnly:false,disabled:true},
+  {id:'a3',readOnly:false,disabled:false}
+ ];
+ assert.equal(c.findAdjacentTaskInput(inputs,inputs[0],1),inputs[3]);
+ assert.equal(c.findAdjacentTaskInput(inputs,inputs[3],-1),inputs[0]);
+ assert.equal(c.findAdjacentTaskInput(inputs,inputs[3],1),null);
+ assert.equal(c.findAdjacentTaskInput(inputs,inputs[0],-1),null);
+});
