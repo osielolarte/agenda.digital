@@ -177,3 +177,67 @@ test('addGroup estándar no genera evaluaciones vacías y código muerto/CSS hu�
   const css = fs.readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.(curriculum-print-|instrument-dialog|ice-rubric-grid|idai-group-table|pda-list)/);
 });
+
+test('suggestNextSchoolCycle y cloneGroupData promueven grupo y alumnos activos al siguiente ciclo', async () => {
+  const state = {
+    version: 1,
+    active: 'g1',
+    groups: [
+      {
+        id: 'g1', name: '4.º A', year: '2026-2027', school: 'Esc. Juárez', cct: '15EPR0001A',
+        teacher: 'Prof. Luis', teacherGender: 'male', teacherTheme: 'blue', director: 'Dir. Ana',
+        level: 'Primaria', groupType: 'single', grades: [4], section: 'A', shift: 'Matutino',
+        configuration: 'standard', min: 5, max: 10, pass: 6, archived: true,
+        customEvents: [{ id: 'ev1', start: '2026-10-10', end: '2026-10-11', title: 'Junta' }],
+        assessment: {
+          version: 1,
+          periods: [{ id: 'p1', name: 'Primero', start: '2026-08-31', end: '2026-11-30', closure: { date: '2026-11-30', criteria: [], areas: [] } }],
+          areas: [{ id: 'a1', name: 'Lenguajes', color: '#29624f', criteria: [{ id: 'c1', name: 'Tareas', weight: 100 }] }],
+          scales: { 'p1|a1': { min: 5, max: 10, pass: 6 } },
+          cells: [{ student: 's1', period: 'p1', area: 'a1', criterion: 'c1', value: 9 }],
+        },
+      },
+    ],
+    students: [
+      { id: 's1', group: 'g1', listNumber: 1, name: 'Ana López', curp: 'CURP1', birthDate: '2016-05-01', sex: 'Femenino', guardian: 'Tutor 1', phone: '55111', notes: 'Ok', studentGrade: 4, active: true },
+      { id: 's2', group: 'g1', listNumber: 2, name: 'Beto Baja', studentGrade: 4, active: false },
+    ],
+    attendance: [{ group: 'g1', student: 's1', date: '2026-09-01', status: 'Presente' }],
+    evaluations: [], tasks: [{ id: 't1', group: 'g1', title: 'Tarea', done: {} }],
+    records: [{ id: 'r1', group: 'g1', title: 'Inc', body: 'X', type: 'Incidencias' }],
+  };
+  const { c, getModal } = createGroupContext(state);
+
+  assert.equal(c.suggestNextSchoolCycle('2026-2027'), '2027-2028');
+  assert.equal(c.suggestNextSchoolCycle('2026 – 2027'), '2027-2028');
+  assert.equal(c.shiftIsoYear('2026-08-31'), '2027-08-31');
+
+  const cloned = c.cloneGroupData(state, 'g1', { year: '2027-2028', grades: [5], name: '5.º A', copyStudents: true });
+  assert.equal(state.groups.length, 2);
+  assert.equal(state.active, cloned.id);
+  assert.equal(cloned.name, '5.º A');
+  assert.equal(cloned.year, '2027-2028');
+  assert.equal(cloned.archived, undefined);
+  assert.equal(cloned.customEvents, undefined);
+  assert.deepEqual(Array.from(cloned.grades), [5]);
+  assert.equal(cloned.assessment.periods[0].start, '2027-08-31');
+  assert.equal(cloned.assessment.periods[0].closure, undefined);
+  assert.equal(cloned.assessment.cells.length, 0);
+  assert.deepEqual(Object.keys(cloned.assessment.scales), []);
+
+  const newStudents = state.students.filter(s => s.group === cloned.id);
+  assert.equal(newStudents.length, 1);
+  assert.notEqual(newStudents[0].id, 's1');
+  assert.equal(newStudents[0].name, 'Ana López');
+  assert.equal(newStudents[0].studentGrade, 5);
+  assert.ok(c.validateBackup(state));
+
+  c.cloneGroupModal('g1');
+  const m = getModal();
+  assert.ok(m);
+  assert.match(m.fields, /2027-2028/);
+  assert.match(m.fields, /5\.º A/);
+  assert.equal(await m.submit({ year: '2028-2029', name: '6.º A', gradesText: '6', copyStudents: 'on' }), true);
+  assert.equal(state.groups.length, 3);
+  assert.equal(state.students.filter(s => s.group === state.active)[0].studentGrade, 6);
+});
