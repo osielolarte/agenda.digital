@@ -39,3 +39,66 @@ test('informe redondea campos y mantiene promedios con un decimal, ceros, vacío
  const source=fs.readFileSync(new URL('./student-report.js',import.meta.url),'utf8');
  assert.match(source,/print.innerHTML=.*generalStudentReport\(student\)/);
 });
+
+test('informe excluye incidencias y notas por defecto y las incluye escapadas solo cuando se activan',()=>{
+ const c=reportContext();
+ c.state.records=[
+  {id:'i2',group:'g',type:'Incidencias',student:'s',folio:12,date:'2026-09-12',status:'Cerrada',body:'Seguimiento'},
+  {id:'i1',group:'g',type:'Incidencias',student:'s',folio:3,date:'2026-09-10',status:'Abierta',body:'<img src=x> Empujón'},
+  {id:'i3',group:'otro',type:'Incidencias',student:'s',folio:1,date:'2026-09-01',status:'Abierta',body:'Ajeno'}
+ ];
+ Object.assign(c,{
+  group:()=>({name:'4 A',year:'2026-2027'}),
+  assessment:()=>({periods:[{id:'p',name:'Primer periodo'}],areas:[{id:'a',name:'Lenguajes'}]}),
+  weightedArea:()=>({value:8,complete:true}),
+  periodAverage:()=>8,
+  generalAverage:()=>8,
+  esc:value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
+ });
+ const student={id:'s',name:'Ana',notes:'<b>Observación privada</b>'};
+ const def=c.generalStudentReport(student);
+ assert.doesNotMatch(def,/Incidencias|Notas del alumno|Empujón|Observación privada/);
+
+ const withIncidents=c.generalStudentReport(student,{includeIncidents:true,includeNotes:false});
+ assert.match(withIncidents,/Incidencias/);
+ assert.match(withIncidents,/0003/);
+ assert.match(withIncidents,/&lt;img src=x&gt; Empujón/);
+ assert.doesNotMatch(withIncidents,/Ajeno|Observación privada/);
+ assert.ok(withIncidents.indexOf('0003')<withIncidents.indexOf('0012'));
+
+ const withNotes=c.generalStudentReport(student,{includeIncidents:false,includeNotes:true});
+ assert.match(withNotes,/Notas del alumno/);
+ assert.match(withNotes,/&lt;b&gt;Observación privada&lt;\/b&gt;/);
+ assert.doesNotMatch(withNotes,/Incidencias|Empujón/);
+
+ c.state.records=[];
+ const emptyBoth=c.generalStudentReport({id:'s',name:'Ana',notes:''},{includeIncidents:true,includeNotes:true});
+ assert.match(emptyBoth,/Sin incidencias registradas para este alumno\./);
+ assert.match(emptyBoth,/Sin notas registradas para este alumno\./);
+});
+
+test('buildGroupStudentReportsHtml genera una página por alumno respetando filtro de bajas y opciones',()=>{
+ const c=reportContext();
+ c.state.records=[{id:'i1',group:'g',type:'Incidencias',student:'s1',folio:1,date:'2026-09-10',status:'Abierta',body:'Nota incidencia'}];
+ Object.assign(c,{
+  group:()=>({name:'4 A',year:'2026-2027'}),
+  assessment:()=>({periods:[{id:'p',name:'Primer periodo'}],areas:[{id:'a',name:'Lenguajes'}]}),
+  weightedArea:()=>({value:9,complete:true}),
+  periodAverage:()=>9,
+  generalAverage:()=>9,
+  esc:value=>String(value??''),
+  students:(all=false)=>all?[{id:'s1',name:'Ana',notes:'Nota s1',active:true},{id:'s2',name:'Luis',notes:'Nota s2',active:false}]:[{id:'s1',name:'Ana',notes:'Nota s1',active:true}]
+ });
+ const activeOnly=c.buildGroupStudentReportsHtml({includeInactive:false});
+ assert.equal((activeOnly.match(/class="general-report-page"/g)||[]).length,1);
+ assert.match(activeOnly,/Ana/);
+ assert.doesNotMatch(activeOnly,/Luis|Nota incidencia|Nota s1/);
+
+ const allWithExtras=c.buildGroupStudentReportsHtml({includeInactive:true,includeIncidents:true,includeNotes:true});
+ assert.equal((allWithExtras.match(/class="general-report-page"/g)||[]).length,2);
+ assert.match(allWithExtras,/Ana/);
+ assert.match(allWithExtras,/Luis/);
+ assert.match(allWithExtras,/Nota incidencia/);
+ assert.match(allWithExtras,/Nota s1/);
+ assert.match(allWithExtras,/Nota s2/);
+});
