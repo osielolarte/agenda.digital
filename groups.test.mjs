@@ -140,3 +140,40 @@ test('deleteGroupModal exige escribir ELIMINAR antes de borrar el grupo', async 
   assert.equal(state.students.length, 0);
   assert.equal(state.active, '');
 });
+
+test('addGroup estándar no genera evaluaciones vacías y código muerto/CSS huérfano han sido retirados', () => {
+  const state = {
+    version: 1,
+    active: '',
+    groups: [],
+    students: [], attendance: [], evaluations: [], tasks: [], records: [],
+  };
+  const { c, getModal } = createGroupContext(state);
+  c.addGroup();
+  const m = getModal();
+  m.submit({
+    groupType: 'single',
+    grade: '4',
+    section: 'A',
+    name: '',
+    year: '2026-2027',
+    shift: 'Matutino',
+    school: 'Escuela Benito Juárez',
+    cct: '',
+    teacher: 'Prof. Prueba',
+    teacherGender: '',
+    teacherTheme: 'auto',
+    director: '',
+    configuration: 'standard',
+  });
+  assert.equal(state.groups.length, 1);
+  assert.equal(state.evaluations.length, 0);
+
+  assert.doesNotMatch(source, /\baddEvaluation\b|case\s*['"]add-evaluation['"]|['"]instrument-dialog['"]/);
+  const navSlice = source.slice(source.indexOf('function navigationIcon'), source.indexOf('function renderTeacher'));
+  for (const retired of ['Contenidos y PDA', 'ICE e IDAI', 'Reportes', 'Informe por alumno', 'Escalas de evaluación']) {
+    assert.ok(!navSlice.includes(`'${retired}'`), `navigationIcon no debe incluir ${retired}`);
+  }
+  const css = fs.readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.(curriculum-print-|instrument-dialog|ice-rubric-grid|idai-group-table|pda-list)/);
+});
