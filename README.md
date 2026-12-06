@@ -4,7 +4,7 @@ Aplicación web que guarda la Agenda en el navegador y permite sincronizarla con
 
 Los datos de alumnos y familias se guardan en IndexedDB de este navegador. Si activas la sincronización, los cambios se cifran en el navegador antes de enviarse a Drive. Los nuevos respaldos son archivos JSON **cifrados con contraseña**. Los JSON anteriores no están cifrados. Conserva las contraseñas en un gestor y comprueba periódicamente que los archivos puedan restaurarse. Usa datos ficticios en pruebas e incidencias.
 
-Ejecuta las pruebas de regresión con `node --test *.test.mjs`. Cubren el cifrado y los reintentos de Drive, la renovación de la sesión, la combinación de cambios y los conflictos, los respaldos, el modo sin conexión y las funciones de captura e impresión.
+Ejecuta las pruebas unitarias con `node --test *.test.mjs` y las pruebas de extremo a extremo en navegador real con `node e2e/smoke.mjs` (sin dependencias externas, usando Chrome DevTools Protocol sobre Edge o Chrome). Cubren cifrado, compactación y conflictos en Drive, validación de respaldos, modo sin conexión, impresión, exportación CSV segura y persistencia en IndexedDB.
 
 ## Sincronización con Google Drive
 
@@ -54,7 +54,9 @@ La impresión usa papel carta horizontal. Las descripciones muestran título, fe
 
 ## Inicio y gestión de grupos
 
-En **Inicio**, la tarjeta **Atención oportuna** resume automáticamente a los alumnos en riesgo (calificación menor a la aprobatoria en algún campo o menos de 80 % de asistencia mensual con al menos 3 días evaluables), los cumpleaños de hoy y los próximos 7 días, y las incidencias abiertas o en seguimiento. La tarjeta **Fechas importantes** carga el calendario escolar SEP según el ciclo del grupo (`sep-calendar.js`) y permite registrar o eliminar fechas personalizadas del grupo que se incluyen en los respaldos y en Drive. Desde **Editar grupo** puedes **Archivar grupo** (separándolo de los activos en el selector superior sin borrar su historial), **Reactivar grupo** o **Eliminar grupo** confirmando con la palabra `ELIMINAR`. En **Alumnos**, **Pegar lista** acepta tanto listas simples por renglón como tablas copiadas desde Excel/Hojas de cálculo con CURP, fecha de nacimiento (`AAAA-MM-DD` o `DD/MM/AAAA`), sexo, tutor y teléfono.
+En **Inicio**, la tarjeta **Atención oportuna** resume automáticamente a los alumnos en riesgo (calificación menor a la aprobatoria en algún campo o menos de 80 % de asistencia mensual con al menos 3 días evaluables), los cumpleaños de hoy y los próximos 7 días, y las incidencias abiertas o en seguimiento. La tarjeta de respaldo alerta si han pasado más de 15 días sin descargar copia local. La tarjeta **Fechas importantes** carga el calendario escolar SEP según el ciclo del grupo (`sep-calendar.js`) y permite registrar o eliminar fechas personalizadas del grupo que se incluyen en los respaldos y en Drive. Desde **Editar grupo** puedes **Duplicar para nuevo ciclo** (promoviendo opcionalmente a los alumnos activos al siguiente grado), **Archivar grupo**, **Reactivar grupo** o **Eliminar grupo** confirmando con la palabra `ELIMINAR`. En el encabezado cuentas con **Ocultar datos** para difuminar CURP, teléfonos e incidencias al proyectar, y en la barra lateral con el selector de **Apariencia** (`Automático / Claro / Oscuro`). En **Alumnos**, **Pegar lista** acepta tanto listas simples como tablas de Excel/Hojas de cálculo, y además puedes generar la **Lista de firmas** para juntas de padres y **Exportar CSV** (también disponible en **Incidencias**).
+
+En **Evaluaciones → Concentrado**, el panel **Resumen para Consejo Técnico (CTE)** muestra barras visuales con el porcentaje de aprobados y el promedio por cada campo formativo. La aplicación móvil PWA incluye íconos adaptables (`maskable`) y accesos directos a **Asistencia** y **Tareas**.
 
 ## Informe general del alumno
 
