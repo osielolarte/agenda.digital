@@ -35,3 +35,27 @@ test('concentrado conserva promedio del periodo con un decimal y campos enteros'
  c.group().assessment.cells=[{student:'s',period:'p',area:'a',criterion:'c',value:9.5}];
  vm.runInContext("evaluationSummary='all'",c);html=c.summaryTable();assert.match(html,/>9.5<\/strong>/);
 });
+test('reabrir periodo exige escribir REABRIR sin contraseña fija y recalcula al confirmar',()=>{
+ const source=fs.readFileSync(new URL('./evaluations.js',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/['"]admin['"]/);
+ const c=context(),p=c.group().assessment.periods[0];
+ p.closure={date:'2026-11-13',criteria:[{student:'s',area:'a',criterion:'c',value:9.5}],areas:[{student:'s',area:'a',result:{value:9.5,filled:1,complete:true}}]};
+ c.group().assessment.cells[0].value=4;
+ let captured=null;const submitButton={textContent:'Guardar'};
+ c.field=(label,name,type='text',value='',extra='')=>`<label>${label}<input name="${name}" type="${type}" value="${value}" ${extra}></label>`;
+ c.modal=(title,fields,submit,successMessage)=>{captured={title,fields,submit,successMessage}};
+ c.$=selector=>selector==='#form button[type=submit]'?submitButton:null;
+ c.change=fn=>{fn(c.state);return true};
+ c.reopenEvaluationPeriod('p');
+ assert.ok(captured,'Debe abrir diálogo de confirmación');
+ assert.doesNotMatch(captured.fields,/type="password"/i);
+ assert.match(captured.fields,/REABRIR/);
+ assert.equal(submitButton.textContent,'Reabrir evaluación');
+ for(const value of ['', 'admin', 'otra']){
+  assert.throws(()=>captured.submit({confirmation:value}),/REABRIR/);
+  assert.ok(p.closure,'El cierre debe mantenerse ante confirmación inválida');
+ }
+ assert.equal(captured.submit({confirmation:'  reabrir  '}),true);
+ assert.equal(p.closure,undefined);
+ assert.equal(c.periodAverage('s','p'),4);
+});
