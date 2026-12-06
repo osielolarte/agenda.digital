@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source = name => fs.readFileSync(new URL(name, import.meta.url), 'utf8');
+
+function createDashboardContext({ state, group, list = [], now = '2026-12-06', config, scores = {} }) {
+  const c = vm.createContext({
+    state,
+    normalizeTasks() {},
+    group: () => group,
+    students: () => list,
+    today: () => now,
+    assessment: () => config,
+    dateObject: v => new Date(v + 'T12:00:00'),
+    isoLocal: d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    attendanceCodes: [['A', 'Presente'], ['F', 'Falta'], ['R', 'Retardo'], ['J', 'Justificada'], ['S', 'Suspensión']],
+    attendanceStatus: (id, date) => state.attendance.find(a => a.group === group.id && a.student === id && a.date === date)?.status || '',
+    suspendedDay: date => (state.suspendedDays || []).some(d => d.group === group.id && d.date === date),
+    weightedArea: (student, period, area) => {
+      const val = scores[`${student}|${period}|${area}`];
+      return val === undefined ? null : { value: val, filled: 1, complete: true };
+    },
+    evaluationScale: () => ({ min: group.min ?? 5, max: group.max ?? 10, pass: group.pass ?? 6 }),
+    periodAverage: () => null,
+    studentName: id => list.find(s => s.id === id)?.name || 'Todo el grupo',
+    pageHeading: (t, s, a = '') => `<h1>${t}</h1><p>${s}</p>${a}`,
+    esc: v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])),
+    document: { addEventListener() {} },
+  });
+  vm.runInContext(source('dashboard.js'), c);
+  return c;
+}
+
+test('dashboardRiskStudents detecta riesgo académico y asistencia <80% solo con >=3 días evaluables', () => {
+  const g = { id: 'g1', name: '4.º A', year: '2026-2027', min: 5, max: 10, pass: 6 };
+  const list = [
+    { id: 's1', name: 'Ana', listNumber: 1 },
+    { id: 's2', name: 'Luis', listNumber: 2 },
+    { id: 's3', name: 'Luz', listNumber: 3 },
+  ];
+  const config = {
+    periods: [
+      { id: 'p1', name: 'Primer periodo', start: '2026-08-31', end: '2026-11-30' },
+      { id: 'p2', name: 'Segundo periodo', start: '2027-01-07', end: '2027-03-31' },
+    ],
+    areas: [{ id: 'a1', name: 'Lenguajes' }],
+  };
+  const state = {
+    active: 'g1',
+    groups: [g],
+    students: list,
+    attendance: [
+      { group: 'g1', student: 's1', date: '2026-12-01', status: 'Presente' },
+      { group: 'g1', student: 's1', date: '2026-12-02', status: 'Presente' },
+      { group: 'g1', student: 's1', date: '2026-12-03', status: 'Falta' },
+      { group: 'g1', student: 's2', date: '2026-12-01', status: 'Falta' },
+      { group: 'g1', student: 's2', date: '2026-12-02', status: 'Falta' },
+      { group: 'g1', student: 's3', date: '2026-12-01', status: 'Presente' },
+      { group: 'g1', student: 's3', date: '2026-12-02', status: 'Presente' },
+      { group: 'g1', student: 's3', date: '2026-12-03', status: 'Retardo' },
+      { group: 'g1', student: 's3', date: '2026-12-04', status: 'Falta' },
+    ],
+    suspendedDays: [{ group: 'g1', date: '2026-12-04', description: 'CTE' }],
+    tasks: [],
+    records: [],
+  };
+  const c = createDashboardContext({
+    state, group: g, list, now: '2026-12-25', config,
+    scores: { 's1|p1|a1': 5.4, 's2|p1|a1': 8.5, 's3|p1|a1': 8.0 },
+  });
+  const risks = c.dashboardRiskStudents(g, list, '2026-12-25', config, null);
+  assert.equal(risks.length, 1);
+  assert.equal(risks[0].student.id, 's1');
+  assert.equal(risks[0].reasons.length, 2);
+  assert.match(risks[0].reasons[0], /Lenguajes \(5\.4\)/);
+  assert.match(risks[0].reasons[1], /Asistencia 67% \(2\/3\)/);
+});
+
+test('dashboardUpcomingBirthdays detecta hoy, mañana y cruce de fin de año', () => {
+  const list = [
+    { id: 'b0', name: 'Sofía', birthDate: '2016-12-29' },
+    { id: 'b1', name: 'Mateo', birthDate: '2016-12-30' },
+    { id: 'b4', name: 'Camila', birthDate: '2017-01-02' },
+    { id: 'b9', name: 'Diego', birthDate: '2016-01-10' },
+    { id: 'bx', name: 'Sin fecha', birthDate: '' },
+  ];
+  const c = createDashboardContext({
+    state: { active: 'g1', groups: [], attendance: [], tasks: [], records: [] },
+    group: { id: 'g1', name: '4.º A', year: '2026-2027', pass: 6 },
+    list, now: '2026-12-29', config: { periods: [], areas: [] },
+  });
+  const upcoming = c.dashboardUpcomingBirthdays(list, '2026-12-29', 7);
+  assert.deepEqual(Array.from(upcoming, u => [u.student.id, u.diffDays, u.label]), [
+    ['b0', 0, 'Hoy'],
+    ['b1', 1, 'Mañana'],
+    ['b4', 4, 'En 4 días'],
+  ]);
+});
+
+test('dashboardPendingIncidents y groupDashboard renderizan alertas escapadas y aviso de archivado', () => {
+  const g = { id: 'g1', name: '4.º A', year: '2026-2027', min: 5, max: 10, pass: 6, archived: true };
+  const list = [{ id: 's1', name: '<script>x</script>Ana', listNumber: 1, birthDate: '2016-12-06' }];
+  const config = { periods: [{ id: 'p1', name: 'Primero', start: '2026-08-31', end: '2026-12-20' }], areas: [{ id: 'a1', name: 'Lenguajes' }] };
+  const state = {
+    active: 'g1',
+    groups: [g],
+    students: list,
+    attendance: [],
+    tasks: [],
+    records: [
+      { id: 'r1', group: 'g1', type: 'Incidencias', student: 's1', folio: 2, date: '2026-12-05', status: 'Abierta', body: 'Hecho' },
+      { id: 'r2', group: 'g1', type: 'Incidencias', student: 's1', folio: 1, date: '2026-12-01', status: 'Cerrada', body: 'Resuelta' },
+    ],
+  };
+  const c = createDashboardContext({
+    state, group: g, list, now: '2026-12-06', config,
+    scores: { 's1|p1|a1': 5.0 },
+  });
+  assert.equal(c.dashboardPendingIncidents(g).length, 1);
+  const html = c.groupDashboard();
+  assert.match(html, /Este grupo está archivado/);
+  assert.match(html, /data-toggle-archive-group="g1"/);
+  assert.match(html, /Atención oportuna/);
+  assert.match(html, /data-student-report="s1"/);
+  assert.match(html, /data-page="Cumpleaños"/);
+  assert.match(html, /data-page="Incidencias"/);
+  assert.doesNotMatch(html, /<script>x<\/script>/);
+  assert.match(html, /&lt;script&gt;x&lt;\/script&gt;Ana/);
+});
