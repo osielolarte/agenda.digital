@@ -378,6 +378,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
  :root[data-color-mode="dark"] .dashboard-backup.backup-overdue .backup-alert-title{color:#f5bf6b}
  :root[data-color-mode="dark"] .danger{color:#f08a8a}
 }
+.confirm-dialog p{white-space:pre-line;margin:14px 0 0;color:var(--agenda-text);line-height:1.55}
+.confirm-dialog .danger-primary{background:#a04747;border-color:#a04747;color:#fff}
+.confirm-dialog .danger-primary:hover{background:#873838}
 @media print{
  body.attendance-printing #attendance-print.general-report-print.general-report-batch{height:auto;overflow:visible;break-inside:auto;page-break-inside:auto}
  #attendance-print.general-report-print.general-report-batch .general-report-page{position:relative;width:195.9mm;height:258mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}

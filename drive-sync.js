@@ -403,8 +403,11 @@ async function driveResolve(button) {
   const choice = conflict.versions.find(version => version.id === button.dataset.driveChoice);
   if (!choice) return;
   const [collection] = JSON.parse(conflict.key);
-  if (choice.value === null && ['groups', 'students'].includes(collection)
-      && !confirm('¿Confirmar la eliminación del registro y sus datos relacionados en ambas computadoras?')) return;
+  if (choice.value === null && ['groups', 'students'].includes(collection)) {
+    const msg = '¿Confirmar la eliminación del registro y sus datos relacionados en ambas computadoras?';
+    const ok = typeof confirmDialog === 'function' ? await confirmDialog(msg, { title: 'Confirmar eliminación', confirmLabel: 'Eliminar', danger: true }) : await Promise.resolve(typeof globalThis.confirm === 'function' ? globalThis.confirm(msg) : true);
+    if (!ok) return;
+  }
   const signature = conflict.versions.map(version => version.id + ':' + driveCanonical(version.value)).join('|');
   await driveInSaveQueue(async () => {
     const current = driveConflicts().find(item => item.key === conflict.key);
@@ -454,7 +457,10 @@ document.addEventListener('click', async event => {
       location.assign(url);
       return;
     }
-    if (action === 'disconnect' && confirm('¿Desconectar Google Drive de esta computadora? Podrás volver a vincularla para enviar los cambios pendientes.')) {
+    if (action === 'disconnect') {
+      const msg = '¿Desconectar Google Drive de esta computadora? Podrás volver a vincularla para enviar los cambios pendientes.';
+      const ok = typeof confirmDialog === 'function' ? await confirmDialog(msg, { title: 'Desconectar Google Drive', confirmLabel: 'Desconectar', danger: true }) : await Promise.resolve(typeof globalThis.confirm === 'function' ? globalThis.confirm(msg) : true);
+      if (!ok) return;
       driveWorking = true;
       driveRefreshUI();
       await driveAuth('disconnect');

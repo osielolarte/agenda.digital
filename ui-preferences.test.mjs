@@ -63,3 +63,83 @@ test('styles.css define modo oscuro únicamente dentro de @media screen sin alte
     assert.doesNotMatch(block, /data-color-mode="dark"/);
   }
 });
+
+test('confirmDialog usa #confirm-dialog y resuelve true/false según la acción', async () => {
+  const listeners = new Map();
+  const makeDialogNode = id => ({
+    id,
+    textContent: '',
+    onclick: null,
+    classList: {
+      classes: new Set(),
+      toggle(name, force) { if (force) this.classes.add(name); else this.classes.delete(name); },
+      contains(name) { return this.classes.has(name); },
+    },
+    addEventListener(type, fn) { listeners.set(`${id}:${type}`, fn); },
+    removeEventListener(type) { listeners.delete(`${id}:${type}`); },
+  });
+  const confirmDialogEl = {
+    open: false,
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    addEventListener(type, fn) { listeners.set(`dialog:${type}`, fn); },
+    removeEventListener(type) { listeners.delete(`dialog:${type}`); },
+  };
+  const titleEl = makeDialogNode('title');
+  const msgEl = makeDialogNode('msg');
+  const okEl = makeDialogNode('ok');
+  const cancelEl = makeDialogNode('cancel');
+  const closeEl = makeDialogNode('close');
+  const noop = { value: 'auto', addEventListener() {}, classList: { toggle() {}, remove() {}, add() {} }, setAttribute() {}, getAttribute: () => 'false', focus() {} };
+  const map = new Map([
+    ['#confirm-dialog', confirmDialogEl],
+    ['#confirm-title', titleEl],
+    ['#confirm-message', msgEl],
+    ['#confirm-ok', okEl],
+    ['#confirm-cancel', cancelEl],
+    ['#confirm-close', closeEl],
+    ['#color-mode', noop],
+    ['meta[name="theme-color"]', noop],
+    ['#import', noop], ['#new-group', noop], ['#close', noop], ['#cancel', noop], ['#menu', noop], ['#sidebar', noop], ['#install', noop],
+  ]);
+  const c = vm.createContext({
+    crypto: { randomUUID: () => 'u1' },
+    indexedDB: {},
+    localStorage: { getItem: () => null, setItem() {} },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    window: { addEventListener() {} },
+    document: { documentElement: { dataset: {} }, addEventListener() {}, querySelector: s => map.get(s) || null },
+    structuredClone,
+    FormData: class {},
+  });
+  vm.runInContext(appSource, c);
+
+  const pYes = c.confirmDialog('¿Eliminar alumno?', { title: 'Eliminar alumno', confirmLabel: 'Eliminar', danger: true });
+  assert.equal(confirmDialogEl.open, true);
+  assert.equal(titleEl.textContent, 'Eliminar alumno');
+  assert.equal(msgEl.textContent, '¿Eliminar alumno?');
+  assert.equal(okEl.textContent, 'Eliminar');
+  assert.equal(okEl.classList.contains('danger-primary'), true);
+  okEl.onclick();
+  assert.equal(await pYes, true);
+  assert.equal(confirmDialogEl.open, false);
+
+  const pNo = c.confirmDialog('¿Continuar?');
+  assert.equal(confirmDialogEl.open, true);
+  assert.equal(okEl.classList.contains('danger-primary'), false);
+  cancelEl.onclick();
+  assert.equal(await pNo, false);
+  assert.equal(confirmDialogEl.open, false);
+
+  const pEsc = c.confirmDialog('¿Cancelar con Escape?');
+  listeners.get('dialog:cancel')?.({ preventDefault() {} });
+  assert.equal(await pEsc, false);
+});
+
+test('ningún módulo usa window.confirm() directo sin pasar por confirmDialog', () => {
+  for (const file of ['app.js', 'attendance.js', 'backup-crypto.js', 'dashboard.js', 'drive-sync.js', 'evaluations.js', 'incidents.js', 'tasks.js']) {
+    const src = fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /(?<![.\w])confirm\(/, `${file} no debe llamar confirm() directo`);
+    assert.match(src, /\bconfirmDialog\b/, `${file} debe usar confirmDialog`);
+  }
+});

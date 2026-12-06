@@ -126,7 +126,9 @@ function addCalendarEvent(){
  },'Fecha agregada al calendario');
 }
 async function deleteCalendarEvent(id){
- if(!confirm('¿Eliminar esta fecha personalizada?'))return;
+ const msg='¿Eliminar esta fecha personalizada?';
+ const ok=typeof confirmDialog==='function'?await confirmDialog(msg,{title:'Eliminar fecha',confirmLabel:'Eliminar',danger:true}):await Promise.resolve(typeof globalThis.confirm==='function'?globalThis.confirm(msg):true);
+ if(!ok)return;
  await change(s=>{
   const target=s.groups.find(item=>item.id===s.active);
   if(target&&Array.isArray(target.customEvents))target.customEvents=target.customEvents.filter(ev=>ev.id!==id);

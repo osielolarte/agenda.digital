@@ -44,7 +44,9 @@ async function exportEncryptedBackup(){
 }
 async function restoreBackupData(data,legacy=false){
  const next=validateBackup(data);
- if(!confirm(`${legacy?'Este respaldo anterior no está cifrado.\n':''}¿Restaurar ${next.groups.length} grupos y ${next.students.length} alumnos? Se reemplazarán los datos actuales.${driveLedger ? '\nLos cambios y las eliminaciones también se guardarán para sincronizar con Drive.' : ''}`))return false;
+ const msg=`${legacy?'Este respaldo anterior no está cifrado.\n':''}¿Restaurar ${next.groups.length} grupos y ${next.students.length} alumnos? Se reemplazarán los datos actuales.${driveLedger ? '\nLos cambios y las eliminaciones también se guardarán para sincronizar con Drive.' : ''}`;
+ const ok=typeof confirmDialog==='function'?await confirmDialog(msg,{title:'Restaurar respaldo',confirmLabel:'Restaurar',danger:true}):await Promise.resolve(typeof globalThis.confirm==='function'?globalThis.confirm(msg):true);
+ if(!ok)return false;
  const restored=await change(s=>{for(const key of Object.keys(s))delete s[key];Object.assign(s,next)});if(!restored)return false;navigate('Inicio');return true;
 }
 async function importBackupFile(file){
