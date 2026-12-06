@@ -42,20 +42,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('button');
 document.addEventListener('change',async e=>{if(e.target.id==='attendance-month'&&e.target.value){attendanceMonth=e.target.value;date=attendanceMonth+'-01';render()}else if(e.target.dataset.monthStudent){const table=$('.month-panel .table-wrap'),scroll=table?.scrollLeft||0;await saveAttendance(e.target.dataset.monthStudent,e.target.dataset.markDate,e.target.value);if($('.month-panel .table-wrap'))$('.month-panel .table-wrap').scrollLeft=scroll}});
 
 
-async function fitAttendanceToPage(print){
- const width=259,height=195,pxPerMm=96/25.4;
- const frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-10000px;top:0;width:'+width+'mm;height:'+height+'mm;visibility:hidden;border:0';document.body.appendChild(frame);
- try{const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head></head><body class="attendance-printing"></body></html>');doc.close();doc.documentElement.dataset.theme=document.documentElement.dataset.theme||'blue';let allRules='',printRules='';for(const sheet of document.styleSheets){try{for(const rule of sheet.cssRules){allRules+=rule.cssText+'\n';if(rule.type===CSSRule.MEDIA_RULE&&rule.conditionText.includes('print'))printRules+=Array.from(rule.cssRules).map(r=>r.cssText).join('\n')+'\n'}}catch{}}
- const style=doc.createElement('style');style.textContent=allRules+'\n'+printRules;doc.head.appendChild(style);const copy=print.cloneNode(true);doc.body.appendChild(copy);await doc.fonts.ready;
- const table=copy.querySelector('.attendance-matrix, .evaluation-table'),maxHeight=height*pxPerMm;if(!table){const scale=Math.min(1,(maxHeight-12)/Math.max(copy.getBoundingClientRect().height,copy.scrollHeight)*0.88);print.style.setProperty('--print-scale',String(scale));return}copy.style.height='auto';copy.style.setProperty('--attendance-table-height','auto');
- const naturalHeight=copy.getBoundingClientRect().height,tableHeight=table.getBoundingClientRect().height;
- const available=Math.max(tableHeight,maxHeight-(naturalHeight-tableHeight)-2);
- copy.style.setProperty('--attendance-table-height',available+'px');
- const contentHeight=copy.getBoundingClientRect().height;
- const scale=Math.min(1,(maxHeight-2)/Math.max(contentHeight,copy.scrollHeight));
- print.style.setProperty('--attendance-table-height',available+'px');print.style.setProperty('--attendance-page-scale',String(scale));print.style.setProperty('--attendance-page-width',width/scale+'mm');
- }finally{frame.remove()}
-}
+
 
 
 

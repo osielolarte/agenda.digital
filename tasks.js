@@ -122,35 +122,33 @@ async function printTaskSummary(kind){
  if(!batches.length){toast('No hay actividades con estos filtros.');return}
  const showKind=!kind||kind==='all',title=taskPrintTitle(kind);
  const g=group(),print=document.createElement('section');print.id='attendance-print';print.className='task-summary-print';
- const frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:-10000px;width:259mm;height:195mm;visibility:hidden';document.body.appendChild(frame);
  try{
-  const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head></head><body class="attendance-printing"></body></html>');doc.close();
-  doc.documentElement.dataset.theme=document.documentElement.dataset.theme||'blue';
-  let rules='';for(const sheet of document.styleSheets){for(const rule of sheet.cssRules){rules+=rule.cssText+'\n';if(rule.type===CSSRule.MEDIA_RULE&&rule.conditionText.includes('print'))rules+=Array.from(rule.cssRules).map(r=>r.cssText).join('\n')+'\n'}}
-  const style=doc.createElement('style');style.textContent=rules;doc.head.appendChild(style);doc.body.appendChild(print);await doc.fonts.ready;
-  const maxHeight=190*96/25.4;let current;
-  const newPage=(batch,description=false)=>{const page=doc.createElement('div');page.className='task-summary-page';page.innerHTML=`<div class="attendance-print-heading"><div><h1>${esc(title)}</h1><p class="task-summary-field">${esc(batch.area)}</p><p>${description?'Descripciones · ':''}${batch.entries[0].number}–${batch.entries.at(-1).number}</p><p>${esc(assessment().periods.find(p=>p.id===taskPeriodFilter)?.name||'Todos los periodos')}</p></div><div><strong>${esc(g.school||'Escuela: ____________________')}</strong><p>${esc(g.name)} · Ciclo ${esc(g.year)}</p><p>CCT: ${esc(g.cct||'____________________')}</p></div></div>`;print.appendChild(page);current=page;return page};
-  const fits=()=>current.getBoundingClientRect().height<=maxHeight;
-  const appendHTML=html=>{const box=doc.createElement('div');box.innerHTML=html;const node=box.firstElementChild;current.appendChild(node);return node};
-  for(const batch of batches){
-   newPage(batch);
-   const roster=students(true).filter(s=>s.active!==false||batch.entries.some(({task})=>task.deliveries?.[s.id]||task.grades?.[s.id]!==undefined));
-   let table=appendHTML(taskPrintTable(batch.entries,[]));
-   for(const student of roster){
-    const rowBox=doc.createElement('tbody');rowBox.innerHTML=taskPrintTable(batch.entries,[student]).split('<tbody>')[1].split('</tbody>')[0];const row=rowBox.firstElementChild;table.tBodies[0].appendChild(row);
-    if(!fits()&&table.tBodies[0].rows.length>1){row.remove();newPage(batch);table=appendHTML(taskPrintTable(batch.entries,[]));table.tBodies[0].appendChild(row)}
+  await withPrintFrame({widthMm:259,heightMm:195},async doc=>{
+   doc.body.appendChild(print);await doc.fonts?.ready;
+   const maxHeight=190*96/25.4;let current;
+   const newPage=(batch,description=false)=>{const page=doc.createElement('div');page.className='task-summary-page';page.innerHTML=`<div class="attendance-print-heading"><div><h1>${esc(title)}</h1><p class="task-summary-field">${esc(batch.area)}</p><p>${description?'Descripciones · ':''}${batch.entries[0].number}–${batch.entries.at(-1).number}</p><p>${esc(assessment().periods.find(p=>p.id===taskPeriodFilter)?.name||'Todos los periodos')}</p></div><div><strong>${esc(g.school||'Escuela: ____________________')}</strong><p>${esc(g.name)} · Ciclo ${esc(g.year)}</p><p>CCT: ${esc(g.cct||'____________________')}</p></div></div>`;print.appendChild(page);current=page;return page};
+   const fits=()=>current.getBoundingClientRect().height<=maxHeight;
+   const appendHTML=html=>{const box=doc.createElement('div');box.innerHTML=html;const node=box.firstElementChild;current.appendChild(node);return node};
+   for(const batch of batches){
+    newPage(batch);
+    const roster=students(true).filter(s=>s.active!==false||batch.entries.some(({task})=>task.deliveries?.[s.id]||task.grades?.[s.id]!==undefined));
+    let table=appendHTML(taskPrintTable(batch.entries,[]));
+    for(const student of roster){
+     const rowBox=doc.createElement('tbody');rowBox.innerHTML=taskPrintTable(batch.entries,[student]).split('<tbody>')[1].split('</tbody>')[0];const row=rowBox.firstElementChild;table.tBodies[0].appendChild(row);
+     if(!fits()&&table.tBodies[0].rows.length>1){row.remove();newPage(batch);table=appendHTML(taskPrintTable(batch.entries,[]));table.tBodies[0].appendChild(row)}
+    }
+    let descriptions=appendHTML(taskPrintDescriptions(batch.entries,showKind));
+    if(!fits()){descriptions.remove();newPage(batch,true);descriptions=appendHTML(taskPrintDescriptions(batch.entries,showKind))}
+    // Long instructions may need multiple description pages; never drop their text.
+    if(!fits()){
+     descriptions.remove();
+     for(const entry of batch.entries){let item=appendHTML(taskPrintDescriptions([entry],showKind));if(!fits()&&current.querySelectorAll('.task-summary-descriptions').length>1){item.remove();newPage(batch,true);item=appendHTML(taskPrintDescriptions([entry],showKind))}}
+    }
    }
-   let descriptions=appendHTML(taskPrintDescriptions(batch.entries,showKind));
-   if(!fits()){descriptions.remove();newPage(batch,true);descriptions=appendHTML(taskPrintDescriptions(batch.entries,showKind))}
-   // Long instructions may need multiple description pages; never drop their text.
-   if(!fits()){
-    descriptions.remove();
-    for(const entry of batch.entries){let item=appendHTML(taskPrintDescriptions([entry],showKind));if(!fits()&&current.querySelectorAll('.task-summary-descriptions').length>1){item.remove();newPage(batch,true);item=appendHTML(taskPrintDescriptions([entry],showKind))}}
-   }
-  }
-  const signatures=`<div class="attendance-signatures"><div><div class="signature-line"></div><strong>${esc(g.teacher||'Nombre del docente: ____________________')}</strong><p>Docente del grupo · Firma</p></div><div><div class="signature-line"></div><strong>${esc(g.director||'Nombre del Director(a): ____________________')}</strong><p>Director(a) · Firma</p></div></div>`;
-  const signatureBlock=appendHTML(signatures);if(!fits()){signatureBlock.remove();newPage(batches.at(-1),true);appendHTML(signatures)}
-  $('#attendance-print')?.remove();document.body.appendChild(print);print.insertAdjacentHTML('afterbegin','<style media="print">@page{size:letter landscape;margin:10mm}</style>');
-  document.body.classList.add('attendance-printing');print.dataset.printReady='true';window.print();
- }catch(error){print.remove();document.body.classList.remove('attendance-printing');toast('No se pudo preparar el concentrado. Vuelve a intentarlo.');console.error(error)}finally{frame.remove()}
+   const signatures=`<div class="attendance-signatures"><div><div class="signature-line"></div><strong>${esc(g.teacher||'Nombre del docente: ____________________')}</strong><p>Docente del grupo · Firma</p></div><div><div class="signature-line"></div><strong>${esc(g.director||'Nombre del Director(a): ____________________')}</strong><p>Director(a) · Firma</p></div></div>`;
+   const signatureBlock=appendHTML(signatures);if(!fits()){signatureBlock.remove();newPage(batches.at(-1),true);appendHTML(signatures)}
+   $('#attendance-print')?.remove();document.body.appendChild(print);print.insertAdjacentHTML('afterbegin','<style media="print">@page{size:letter landscape;margin:10mm}</style>');
+   document.body.classList.add('attendance-printing');print.dataset.printReady='true';window.print();
+  });
+ }catch(error){print.remove();document.body.classList.remove('attendance-printing');toast('No se pudo preparar el concentrado. Vuelve a intentarlo.');console.error(error)}
 }
