@@ -5,7 +5,9 @@ import vm from 'node:vm';
 
 const source = name => fs.readFileSync(new URL(name, import.meta.url), 'utf8');
 
-function createDashboardContext({ state, group, list = [], now = '2026-12-06', config, scores = {} }) {
+function createDashboardContext({ state, group, list = [], now = '2026-12-06', config, scores = {}, loadCalendar = true, confirmed = true }) {
+  let activeModal = null;
+  let seq = 1;
   const c = vm.createContext({
     state,
     normalizeTasks() {},
@@ -27,8 +29,16 @@ function createDashboardContext({ state, group, list = [], now = '2026-12-06', c
     studentName: id => list.find(s => s.id === id)?.name || 'Todo el grupo',
     pageHeading: (t, s, a = '') => `<h1>${t}</h1><p>${s}</p>${a}`,
     esc: v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])),
+    field: (label, name, type = 'text', value = '', extra = '') => `<label>${label}<input name="${name}" type="${type}" value="${value}" ${extra}></label>`,
+    selectField: (label, name, choices, value = '') => `<label>${label}<select name="${name}">${choices.map(([v, t]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`,
+    uid: () => `ev-${seq++}`,
+    confirm: () => confirmed,
+    change: async fn => { fn(state); return true; },
+    modal: (title, fields, submit, successMessage) => { activeModal = { title, fields, submit, successMessage }; },
+    getModal: () => activeModal,
     document: { addEventListener() {} },
   });
+  if (loadCalendar) vm.runInContext(source('sep-calendar.js'), c);
   vm.runInContext(source('dashboard.js'), c);
   return c;
 }
@@ -128,4 +138,66 @@ test('dashboardPendingIncidents y groupDashboard renderizan alertas escapadas y 
   assert.match(html, /data-page="Incidencias"/);
   assert.doesNotMatch(html, /<script>x<\/script>/);
   assert.match(html, /&lt;script&gt;x&lt;\/script&gt;Ana/);
+});
+
+test('sep-calendar desacoplado soporta normalización, ciclos distintos y funciona sin sep-calendar cargado', () => {
+  const gFuture = {
+    id: 'g1', name: '4.º A', year: '2027 – 2028', min: 5, max: 10, pass: 6,
+    customEvents: [
+      { id: 'c1', start: '2027-09-10', end: '2027-09-11', title: '<b>Junta inicial</b>', category: 'Junta' },
+    ],
+  };
+  const c = createDashboardContext({
+    state: { active: 'g1', groups: [gFuture], students: [], attendance: [], tasks: [], records: [] },
+    group: gFuture, now: '2027-09-10', config: { periods: [], areas: [] },
+  });
+  assert.equal(c.normalizeSchoolCycle('2026 – 2027'), '2026-2027');
+  assert.ok(c.sepCalendarEventsForCycle('2026-2027').length > 0);
+  assert.equal(c.sepCalendarEventsForCycle('2027-2028').length, 0);
+
+  const html = c.sepCalendarView('2027-09-10');
+  assert.match(html, /No hay calendario SEP precargado para el ciclo 2027-2028/);
+  assert.match(html, /data-add-calendar-event/);
+  assert.match(html, /&lt;b&gt;Junta inicial&lt;\/b&gt;/);
+  assert.doesNotMatch(html, /<b>Junta inicial<\/b>/);
+  assert.match(html, /En curso/);
+  assert.match(html, /data-delete-calendar-event="c1"/);
+
+  const safeWithoutSep = createDashboardContext({
+    state: { active: 'g1', groups: [gFuture], students: [], attendance: [], tasks: [], records: [] },
+    group: gFuture, now: '2027-09-10', config: { periods: [], areas: [] }, loadCalendar: false,
+  });
+  assert.match(safeWithoutSep.sepCalendarView('2027-09-10'), /Junta inicial/);
+});
+
+test('addCalendarEvent y deleteCalendarEvent administran fechas del grupo y las mezclan con SEP', async () => {
+  const g = { id: 'g1', name: '4.º A', year: '2026-2027', min: 5, max: 10, pass: 6 };
+  const state = { active: 'g1', groups: [g], students: [], attendance: [], tasks: [], records: [] };
+  const c = createDashboardContext({
+    state, group: g, now: '2026-12-06', config: { periods: [], areas: [] },
+  });
+
+  c.addCalendarEvent();
+  const m = c.getModal();
+  assert.ok(m);
+  assert.throws(() => m.submit({ title: '  ', start: '2026-12-15', endDate: '', category: 'Junta' }), /título/i);
+  assert.throws(() => m.submit({ title: 'Festival', start: '2026-12-15', endDate: '2026-12-10', category: 'Festival' }), /fecha de fin/i);
+
+  assert.equal(await m.submit({ title: 'Posada escolar', start: '2026-12-15', endDate: '', category: 'Festival' }), true);
+  assert.equal(await m.submit({ title: 'Muestra pedagógica', start: '2026-12-10', endDate: '2026-12-12', category: 'Escolar' }), true);
+
+  assert.equal(g.customEvents.length, 2);
+  assert.equal(g.customEvents[0].end, '2026-12-16');
+  assert.equal(g.customEvents[1].end, '2026-12-13');
+  assert.match(c.calendarDateLabel(g.customEvents[0]), /15 de diciembre de 2026$/);
+  assert.match(c.calendarDateLabel(g.customEvents[1]), /10 de diciembre de 2026 al 12 de diciembre de 2026/);
+
+  const mixedHtml = c.sepCalendarView('2026-12-06');
+  assert.match(mixedHtml, /Muestra pedagógica/);
+  assert.match(mixedHtml, /Ver todas las fechas/);
+  assert.match(mixedHtml, /VACACIONES DE INVIERNO/);
+
+  await c.deleteCalendarEvent(g.customEvents[0].id);
+  assert.equal(g.customEvents.length, 1);
+  assert.equal(g.customEvents[0].title, 'Muestra pedagógica');
 });

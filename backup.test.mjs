@@ -78,3 +78,25 @@ test('acepta archived booleano en grupos, rechaza tipo inválido y prefiere grup
  invalid.groups[0].archived='si';
  assert.throws(()=>restore(invalid),/Grupos/i);
 });
+
+test('acepta y valida customEvents en grupos del respaldo',()=>{
+ const valid=backup();
+ valid.groups[0].customEvents=[
+  {id:'ev-1',start:'2027-03-10',end:'2027-03-11',title:'Junta de padres',category:'Junta'},
+  {id:'ev-2',start:'2027-03-15',end:'2027-03-15',title:'Acto cívico'},
+ ];
+ const restored=restore(valid);
+ assert.equal(restored.groups[0].customEvents.length,2);
+
+ for(const bad of [
+  'no-arreglo',
+  [{id:'ev-1',start:'2027-03-10',end:'2027-03-11',title:''}],
+  [{id:'ev-1',start:'10-03-2027',end:'2027-03-11',title:'Fecha mal'}],
+  [{id:'ev-1',start:'2027-03-12',end:'2027-03-10',title:'Invertida'}],
+  [{id:'ev-1',start:'2027-03-10',end:'2027-03-11',title:'Ok',category:123}],
+ ]){
+  const broken=backup();
+  broken.groups[0].customEvents=bad;
+  assert.throws(()=>restore(broken),/Fechas personalizadas inválidas/);
+ }
+});
