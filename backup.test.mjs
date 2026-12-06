@@ -65,3 +65,16 @@ test('limita la profundidad de respaldos sin impedir texto HTML escapable',()=>{
  const safe=backup();safe.students[0].name='<img src=x onerror=alert(1)>';
  assert.equal(restore(safe).students[0].name,safe.students[0].name);
 });
+test('acepta archived booleano en grupos, rechaza tipo inválido y prefiere grupo activo por defecto',()=>{
+ const valid=backup();
+ valid.groups[0].archived=true;
+ valid.groups.push({id:'grupo-2',name:'Activo',year:'2026-2027',min:5,max:10,pass:6});
+ valid.active='inexistente';
+ const restored=restore(valid);
+ assert.equal(restored.groups[0].archived,true);
+ assert.equal(restored.active,'grupo-2');
+
+ const invalid=backup();
+ invalid.groups[0].archived='si';
+ assert.throws(()=>restore(invalid),/Grupos/i);
+});
