@@ -226,3 +226,47 @@ test('dashboardBackupStatus y groupDashboard alertan cuando el respaldo falta o 
   assert.match(oldHtml, /26 días/);
   assert.match(oldHtml, /Google Drive está conectado/);
 });
+
+test('dashboardGroupsOverview compara grupos activos, ignora archivados y escapa HTML', () => {
+  const g1 = { id: 'g1', name: '4.º A', year: '2026-2027', shift: 'Matutino', min: 5, max: 10, pass: 6 };
+  const g2 = { id: 'g2', name: '<b>5.º B</b>', year: '2026-2027', shift: 'Vespertino', min: 5, max: 10, pass: 6 };
+  const gArch = { id: 'g3', name: 'Archivado', year: '2025-2026', archived: true, min: 5, max: 10, pass: 6 };
+  const config = { periods: [], areas: [] };
+
+  const singleCtx = createDashboardContext({
+    state: { active: 'g1', groups: [g1, gArch], students: [], attendance: [], tasks: [], records: [] },
+    group: g1, now: '2026-12-06', config,
+  });
+  assert.equal(singleCtx.dashboardGroupsOverview('2026-12-06'), '');
+
+  const multiState = {
+    active: 'g1',
+    groups: [g1, g2, gArch],
+    students: [
+      { id: 's1', group: 'g1', name: 'Ana', active: true },
+      { id: 's2', group: 'g2', name: 'Luis', active: true },
+      { id: 's3', group: 'g2', name: 'Sofía', active: true },
+    ],
+    attendance: [
+      { group: 'g2', student: 's2', date: '2026-12-06', status: 'Presente' },
+      { group: 'g2', student: 's3', date: '2026-12-06', status: 'Falta' },
+    ],
+    tasks: [],
+    records: [
+      { id: 'r1', group: 'g2', type: 'Incidencias', status: 'Abierta' },
+    ],
+    suspendedDays: [],
+  };
+  const multiCtx = createDashboardContext({
+    state: multiState, group: g1, list: [multiState.students[0]], now: '2026-12-06', config,
+  });
+  const html = multiCtx.dashboardGroupsOverview('2026-12-06');
+  assert.match(html, /Mis grupos \(2\)/);
+  assert.doesNotMatch(html, /Archivado/);
+  assert.match(html, /&lt;b&gt;5\.º B&lt;\/b&gt;/);
+  assert.doesNotMatch(html, /<b>5\.º B<\/b>/);
+  assert.match(html, /1\/2 presentes/);
+  assert.match(html, /1 incidencia\(s\) pendiente\(s\)/);
+  assert.match(html, /data-switch-group="g2"/);
+  assert.doesNotMatch(html, /data-switch-group="g1"/);
+});

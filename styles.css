@@ -330,6 +330,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
 .dashboard-backup.backup-overdue{border:1px solid #d7a64c;border-left:5px solid #c97f1a;background:#fff4df}
 .dashboard-backup.backup-overdue .backup-alert-title{color:#8a4f00}
 .cte-summary{margin-top:20px}
+.dashboard-groups h2{font-size:18px;margin:0 0 12px}
+.dashboard-groups-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.dashboard-group-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--agenda-border);border-radius:9px;padding:12px 14px;background:var(--agenda-row)}
+.dashboard-group-row.is-current{border-color:var(--agenda-primary);background:var(--agenda-soft)}
+.dashboard-group-row strong{display:block;color:var(--agenda-text)}
+.dashboard-group-row small{display:block;color:var(--agenda-muted);margin-top:3px;font-size:.8rem}
 .cte-summary h2{font-size:1.05rem;margin-bottom:14px}
 .cte-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 .cte-card{border:1px solid var(--agenda-border);border-radius:10px;padding:12px 14px;background:var(--agenda-row)}
