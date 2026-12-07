@@ -117,3 +117,15 @@ test('acepta y valida periodObservations en alumnos del respaldo',()=>{
   assert.throws(()=>restore(broken),/Observaciones por periodo inválidas/);
  }
 });
+
+test('acepta y valida note en registros de asistencia del respaldo',()=>{
+ const valid=backup();
+ valid.attendance.push({group:valid.groups[0].id,student:valid.students[0].id,date:'2026-10-01',status:'Justificada',note:'Constancia médica'});
+ assert.equal(restore(valid).attendance[0].note,'Constancia médica');
+
+ for(const bad of [123,'x'.repeat(241)]){
+  const broken=backup();
+  broken.attendance.push({group:broken.groups[0].id,student:broken.students[0].id,date:'2026-10-01',status:'Justificada',note:bad});
+  assert.throws(()=>restore(broken),/Asistencia inválida/);
+ }
+});
