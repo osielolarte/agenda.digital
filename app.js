@@ -80,7 +80,7 @@ function options(){return '<option value="">Todo el grupo</option>'+students(tru
 function field(label,name,type='text',value='',extra=''){return `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`}
 function selectField(label,name,choices,value=''){return `<label>${label}<select name="${name}">${choices.map(([v,t])=>`<option value="${esc(v)}" ${value===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`}
 function area(label,name,value='',required=true){return `<label>${label}<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea></label>`}
-function modal(title,fields,submit,successMessage='Guardado en tu dispositivo'){$('#dialog').classList.remove('group-dialog');$('#dialog-title').textContent=title;$('#fields').innerHTML=fields;$('#form').onchange=null;$('#form').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;const button=f.querySelector('[type=submit]');button.disabled=true;try{if(await submit(Object.fromEntries(new FormData(f)))){for(const input of f.querySelectorAll('input[type=password]'))input.value='';$('#dialog').close();toast(successMessage)}}catch(err){toast(err.message||'No se pudo guardar')}finally{button.disabled=false}};$('#dialog').showModal()}
+function modal(title,fields,submit,successMessage='Guardado en tu dispositivo'){$('#dialog').classList.remove('group-dialog');$('#dialog-title').textContent=title;$('#fields').innerHTML=fields;const sb=$('#form')?.querySelector?.('[type=submit]');if(sb)sb.hidden=!submit;$('#form').onchange=null;$('#form').onsubmit=async e=>{e.preventDefault();if(!submit){$('#dialog').close();return}const f=e.currentTarget;const button=f.querySelector('[type=submit]');button.disabled=true;try{if(await submit(Object.fromEntries(new FormData(f)))){for(const input of f.querySelectorAll('input[type=password]'))input.value='';$('#dialog').close();toast(successMessage)}}catch(err){toast(err.message||'No se pudo guardar')}finally{button.disabled=false}};$('#dialog').showModal()}
 function confirmDialog(message,{title='Confirmar acción',confirmLabel='Confirmar',cancelLabel='Cancelar',danger=false}={}){
  const dialog=$('#confirm-dialog');
  if(!dialog||typeof dialog.showModal!=='function')return Promise.resolve(typeof globalThis.confirm==='function'?globalThis.confirm(message):true);
@@ -412,6 +412,31 @@ function setSidebarOpen(open){const mobile=matchMedia('(max-width:700px)').match
 $('#menu').onclick=()=>{const open=$('#menu').getAttribute('aria-expanded')!=='true';setSidebarOpen(open);if(open)$('#nav button')?.focus()};
 window.addEventListener('resize',()=>setSidebarOpen($('#menu').getAttribute('aria-expanded')==='true'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#menu').getAttribute('aria-expanded')==='true'){setSidebarOpen(false);$('#menu').focus()}});
+function openShortcutsModal(){
+ modal('Atajos de teclado','<div class="shortcuts-list"><div><kbd>Alt+1</kbd> … <kbd>Alt+7</kbd><span>Cambiar entre Inicio, Alumnos, Asistencia, Evaluaciones, Tareas, Incidencias y Cumpleaños</span></div><div><kbd>/</kbd><span>Enfocar el buscador de la vista actual (Alumnos o Tareas)</span></div><div><kbd>?</kbd><span>Mostrar esta guía de atajos</span></div><div><kbd>Esc</kbd><span>Cerrar ventana modal o menú móvil</span></div></div>',null);
+}
+function handleGlobalShortcut(e){
+ if(!e||e.ctrlKey||e.metaKey)return;
+ const tag=e.target?.tagName;
+ if(['INPUT','TEXTAREA','SELECT'].includes(tag)||e.target?.isContentEditable)return;
+ if($('#dialog')?.open||$('#confirm-dialog')?.open)return;
+ if(e.altKey&&/^[1-7]$/.test(e.key)){
+  const target=sections[Number(e.key)-1]?.[0];
+  if(target){e.preventDefault();navigate(target);}
+  return;
+ }
+ if(!e.altKey&&e.key==='/'){
+  const input=$('#search')||$('#task-search');
+  if(input){e.preventDefault();input.focus();input.select?.();}
+  return;
+ }
+ if(!e.altKey&&e.key==='?'){
+  e.preventDefault();
+  openShortcutsModal();
+ }
+}
+document.addEventListener('keydown',handleGlobalShortcut);
+$('#shortcuts-help')?.addEventListener?.('click',openShortcutsModal);
 setSidebarOpen(false);
 let privacyMode=false;
 function togglePrivacyMode(force){

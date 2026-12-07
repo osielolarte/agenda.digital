@@ -143,3 +143,56 @@ test('ningún módulo usa window.confirm() directo sin pasar por confirmDialog',
     assert.match(src, /\bconfirmDialog\b/, `${file} debe usar confirmDialog`);
   }
 });
+
+test('handleGlobalShortcut navega con Alt+1..7, enfoca buscador con / y muestra guía con ? ignorando inputs', () => {
+  const navigated = [];
+  let searchFocused = 0, modalData = null;
+  const dialogEl = { open: false, showModal() { this.open = true; }, close() { this.open = false; }, classList: { remove() {}, add() {} } };
+  const confirmEl = { open: false };
+  const searchEl = { focus() { searchFocused++; } };
+  const noop = { value: 'auto', addEventListener() {}, classList: { toggle() {}, remove() {}, add() {} }, setAttribute() {}, getAttribute: () => 'false', focus() {} };
+  const map = new Map([
+    ['#dialog', dialogEl],
+    ['#confirm-dialog', confirmEl],
+    ['#search', searchEl],
+    ['#color-mode', noop],
+    ['meta[name="theme-color"]', noop],
+    ['#import', noop], ['#new-group', noop], ['#close', noop], ['#cancel', noop], ['#menu', noop], ['#sidebar', noop], ['#install', noop],
+  ]);
+  const c = vm.createContext({
+    crypto: { randomUUID: () => 'u1' },
+    indexedDB: {},
+    localStorage: { getItem: () => null, setItem() {} },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    window: { addEventListener() {} },
+    document: { documentElement: { dataset: {} }, addEventListener() {}, querySelector: s => map.get(s) || null },
+    structuredClone,
+    FormData: class {},
+  });
+  vm.runInContext(appSource, c);
+  vm.runInContext(`
+    navigate = p => globalThis.__nav.push(p);
+    modal = (title, fields) => { globalThis.__modal = { title, fields }; };
+  `, Object.assign(c, { __nav: navigated }));
+
+  let prevented = 0;
+  const preventDefault = () => { prevented++; };
+
+  c.handleGlobalShortcut({ key: '2', altKey: true, ctrlKey: false, metaKey: false, target: { tagName: 'BODY' }, preventDefault });
+  c.handleGlobalShortcut({ key: '5', altKey: true, ctrlKey: false, metaKey: false, target: { tagName: 'BODY' }, preventDefault });
+  assert.deepEqual(navigated, ['Alumnos', 'Tareas']);
+
+  c.handleGlobalShortcut({ key: '/', altKey: false, ctrlKey: false, metaKey: false, target: { tagName: 'BODY' }, preventDefault });
+  assert.equal(searchFocused, 1);
+
+  c.handleGlobalShortcut({ key: '?', altKey: false, ctrlKey: false, metaKey: false, target: { tagName: 'BODY' }, preventDefault });
+  assert.match(c.__modal?.title || '', /Atajos/i);
+  assert.match(c.__modal?.fields || '', /Alt\+1/);
+
+  // Ignored inside inputs or open dialogs
+  c.handleGlobalShortcut({ key: '1', altKey: true, ctrlKey: false, metaKey: false, target: { tagName: 'INPUT' }, preventDefault });
+  dialogEl.open = true;
+  c.handleGlobalShortcut({ key: '3', altKey: true, ctrlKey: false, metaKey: false, target: { tagName: 'BODY' }, preventDefault });
+  assert.deepEqual(navigated, ['Alumnos', 'Tareas']);
+  assert.equal(prevented, 4);
+});

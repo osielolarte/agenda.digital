@@ -346,6 +346,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
 .cte-card small{display:block;font-size:.76rem;color:var(--agenda-muted);line-height:1.4}
 .color-mode-control{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 0;font-size:.78rem;color:var(--agenda-muted);flex-shrink:0}
 .color-mode-control select{padding:5px 8px;font-size:.78rem;min-width:110px}
+.shortcuts-list{display:grid;gap:10px}
+.shortcuts-list div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--agenda-line);border-radius:var(--radius-sm);background:var(--agenda-surface)}
+.shortcuts-list span{font-size:.86rem;color:var(--agenda-muted);text-align:right}
+.shortcuts-list kbd{display:inline-block;padding:2px 7px;border:1px solid var(--agenda-line);border-radius:4px;background:var(--agenda-soft);color:var(--agenda-ink);font-family:var(--mono);font-size:.78rem;white-space:nowrap}
+footer .text-button{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;margin-left:auto}
 @media screen{
  :root[data-privacy="true"] .privacy-mask{filter:blur(6px);user-select:none}
  #privacy-toggle[aria-pressed="true"]{background:var(--agenda-soft);color:var(--agenda-primary);border:1px solid var(--agenda-primary)}
