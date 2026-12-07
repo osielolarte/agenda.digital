@@ -241,3 +241,40 @@ test('suggestNextSchoolCycle y cloneGroupData promueven grupo y alumnos activos 
   assert.equal(state.groups.length, 3);
   assert.equal(state.students.filter(s => s.group === state.active)[0].studentGrade, 6);
 });
+
+test('multiGradeFilterBar y filterStudentsByGrade filtran por grado en multigrado y se reinician al cambiar de grupo', () => {
+  const state = {
+    version: 1,
+    active: 'gMulti',
+    groups: [
+      { id: 'gMulti', name: 'Multigrado 1.º, 2.º', year: '2026-2027', groupType: 'multi', grades: [1, 2], min: 5, max: 10, pass: 6 },
+      { id: 'gSingle', name: '4.º A', year: '2026-2027', groupType: 'single', grades: [4], min: 5, max: 10, pass: 6 },
+    ],
+    students: [
+      { id: 's1', group: 'gMulti', listNumber: 1, name: 'Ana 1.º', studentGrade: 1, active: true },
+      { id: 's2', group: 'gMulti', listNumber: 2, name: 'Luis 2.º', studentGrade: 2, active: true },
+      { id: 's3', group: 'gSingle', listNumber: 1, name: 'Sofía 4.º', studentGrade: 4, active: true },
+    ],
+    attendance: [], evaluations: [], tasks: [], records: [],
+  };
+  const { c } = createGroupContext(state);
+
+  const barAll = c.multiGradeFilterBar();
+  assert.match(barAll, /data-grade-filter=""[^>]*aria-pressed="true"/);
+  assert.match(barAll, /data-grade-filter="1"/);
+  assert.match(barAll, /data-grade-filter="2"/);
+  assert.equal(c.filterStudentsByGrade(vm.runInContext('students()', c)).length, 2);
+
+  vm.runInContext("gradeFilter='2';gradeFilterGroup='gMulti';", c);
+  assert.equal(c.activeGradeFilter(), '2');
+  const filtered = c.filterStudentsByGrade(vm.runInContext('students()', c));
+  assert.deepEqual(Array.from(filtered, s => s.id), ['s2']);
+  assert.match(c.studentsResultsMarkup(), /Luis 2\.º/);
+  assert.doesNotMatch(c.studentsResultsMarkup(), /Ana 1\.º/);
+
+  // Switching group resets filter and hides bar for single-grade groups.
+  state.active = 'gSingle';
+  assert.equal(c.activeGradeFilter(), '');
+  assert.equal(c.multiGradeFilterBar(), '');
+  assert.deepEqual(Array.from(c.filterStudentsByGrade(vm.runInContext('students()', c)), s => s.id), ['s3']);
+});

@@ -385,6 +385,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
 .observation-phrases small{display:block;color:var(--agenda-muted);margin-bottom:8px;font-size:.78rem}
 .observation-phrases .actions{margin-top:0;gap:6px}
 .observation-phrase-chip{border:1px solid var(--agenda-border)!important;background:var(--agenda-soft)!important;border-radius:999px;padding:4px 10px!important;font-size:.76rem!important;text-align:left}
+.grade-filter-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.grade-filter-bar small{color:var(--agenda-muted);font-weight:600}
+.grade-filter-bar button{padding:6px 12px;border-radius:999px;font-size:.8rem}
+.grade-filter-bar button[aria-pressed="true"]{background:var(--agenda-primary);color:#fff;border-color:var(--agenda-primary)}
 .task-header-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .task-header-row h2{margin:0 0 4px}
 .task-header-row button{flex-shrink:0}
