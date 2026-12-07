@@ -114,3 +114,63 @@ test('findAdjacentTaskInput navega entre alumnos saltando campos readonly o desh
  assert.equal(c.findAdjacentTaskInput(inputs,inputs[3],1),null);
  assert.equal(c.findAdjacentTaskInput(inputs,inputs[0],-1),null);
 });
+
+test('filteredTasks filtra por periodo, área, tipo y búsqueda, y duplicateTask duplica respetando cierres',async()=>{
+ const t1=task(1,{title:'Dictado semanal',kind:'Tarea',body:'20 palabras',deliveries:{s1:'E'},grades:{s1:10},notes:{s1:'Bien'},done:{s1:true},graded:true,criterionId:'c1',maxScore:10});
+ const t2=task(2,{title:'Examen parcial',kind:'Examen',periodId:'pClosed',areaId:'b',body:'Temas 1-3',graded:true,criterionId:'c2',maxScore:10});
+ const sandbox=vm.createContext({
+  state:{
+   active:'g',
+   groups:[{id:'g',name:'4.º A',assessment:{version:1,periods:[{id:'p',name:'P1'},{id:'pClosed',name:'P2',closure:{date:'2026-11-30',criteria:[],areas:[]}}],areas:[{id:'a',name:'Lenguajes',criteria:[{id:'c1',name:'Tareas',weight:100}]},{id:'b',name:'Saberes',criteria:[{id:'c2',name:'Examen',weight:100}]}]}}],
+   tasks:[t1,t2],
+  },
+  assessment:()=>sandbox.state.groups[0].assessment,
+  today:()=>'2026-12-06',
+  uid:()=>'dup-1',
+  change:async fn=>{fn(sandbox.state);return true},
+  toast(){},
+  structuredClone,
+  document:{addEventListener(){}},
+  window:{addEventListener(){}},
+  esc:v=>String(v??''),
+ });
+ let modalOpened=null;
+ sandbox.modal=(title,fields)=>{modalOpened={title,fields}};
+ sandbox.field=(l,n,t,v='')=>`<input name="${n}" value="${v}">`;
+ sandbox.selectField=(l,n)=>`<select name="${n}"></select>`;
+ sandbox.area=(l,n,v='')=>`<textarea name="${n}">${v}</textarea>`;
+ sandbox.$=sel=>({
+  '#dialog':{classList:{add(){}}},
+  '#form':{elements:{areaId:{value:'b'},kind:{value:'Examen'}},onchange:null},
+  '#task-automatic-criterion':{textContent:''},
+ }[sel]||null);
+ sandbox.taskPeriodClosed=(t)=>t?.periodId==='pClosed';
+ sandbox.automaticTaskCriterion=()=>({id:'c2',name:'Examen',weight:100});
+ sandbox.flushTaskInputs=()=>{};
+ sandbox.saveQueue=Promise.resolve();
+
+ vm.runInContext(fs.readFileSync(new URL('./tasks.js',import.meta.url),'utf8'),sandbox);
+ vm.runInContext("taskGroup='g';",sandbox);
+
+ assert.equal(sandbox.filteredTasks().length,2);
+ vm.runInContext("taskKindFilter='Examen';",sandbox);
+ assert.deepEqual(Array.from(sandbox.filteredTasks(),t=>t.id),['t2']);
+ vm.runInContext("taskKindFilter='';taskSearch='dictado';",sandbox);
+ assert.deepEqual(Array.from(sandbox.filteredTasks(),t=>t.id),['t1']);
+
+ vm.runInContext("taskSearch='';",sandbox);
+ await sandbox.duplicateTask('t1');
+ assert.equal(sandbox.state.tasks.length,3);
+ const copy=sandbox.state.tasks.find(t=>t.id==='dup-1');
+ assert.ok(copy);
+ assert.equal(copy.title,'Dictado semanal');
+ assert.equal(copy.date,'2026-12-06');
+ assert.deepEqual({...copy.deliveries},{});
+ assert.deepEqual({...copy.grades},{});
+ assert.equal(vm.runInContext('selectedTask',sandbox),'dup-1');
+
+ await sandbox.duplicateTask('t2');
+ assert.ok(modalOpened,'Periodo cerrado debe abrir modal para elegir periodo abierto');
+ assert.match(modalOpened.fields,/Examen parcial/);
+ assert.equal(sandbox.state.tasks.length,3);
+});

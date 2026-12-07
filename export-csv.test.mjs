@@ -160,3 +160,40 @@ test('studentsCsvData y buildGuardiansPrintHtml exportan alumnos y generan lista
   assert.match(guardiansCustom, /Carlos Ruiz/);
   assert.doesNotMatch(guardiansCustom, /5512345678/);
 });
+
+test('tasksCsvData exporta tareas filtradas con entregas, notas y seguridad CSV', () => {
+  const state = {
+    active: 'g1',
+    groups: [{ id: 'g1', name: '4.º A', year: '2026-2027' }],
+    students: [
+      { id: 's1', group: 'g1', name: 'Ana López', listNumber: 1, active: true },
+      { id: 's2', group: 'g1', name: 'Luis Pérez', listNumber: 2, active: true },
+    ],
+    tasks: [
+      { id: 't1', group: 'g1', kind: 'Tarea', areaId: 'a1', periodId: 'p1', date: '2026-10-01', title: '=Resumen lectura', graded: true, deliveries: { s1: 'E', s2: 'N' }, grades: { s1: 9.5, s2: 0 }, done: { s1: true } },
+      { id: 't2', group: 'g1', kind: 'Examen', areaId: 'a1', periodId: 'p1', date: '2026-10-05', title: 'Examen 1', graded: true, deliveries: { s1: 'E' }, grades: { s1: 8 }, done: { s1: true } },
+    ],
+  };
+  const c = vm.createContext({
+    state,
+    group: () => state.groups[0],
+    students: (all = false) => state.students.filter(s => all || s.active !== false),
+    assessment: () => ({ periods: [{ id: 'p1', name: 'Primero' }], areas: [{ id: 'a1', name: 'Lenguajes' }] }),
+    today: () => '2026-12-01',
+    meanEvaluation: vals => { const n = vals.filter(v => v !== null && v !== undefined); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null; },
+    document: { addEventListener() {} },
+    window: { addEventListener() {} },
+    Blob, URL, toast() {},
+  });
+  vm.runInContext([source('export-csv.js'), source('tasks.js')].join('\n'), c);
+  vm.runInContext("taskGroup='g1';taskKindFilter='Tarea';", c);
+  const { filename, headers, rows } = c.tasksCsvData();
+  assert.equal(filename, 'Tareas-4-A.csv');
+  assert.equal(headers.length, 5);
+  assert.equal(headers[2], '=Resumen lectura (2026-10-01)');
+  assert.equal(rows[0][2], 9.5);
+  assert.equal(rows[0][3], 1);
+  assert.equal(rows[0][4], '9.5');
+  assert.equal(rows[1][2], 0);
+  assert.match(c.buildCsv(headers, rows), /'=Resumen lectura \(2026-10-01\)/);
+});
