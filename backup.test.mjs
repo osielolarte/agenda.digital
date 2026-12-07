@@ -100,3 +100,20 @@ test('acepta y valida customEvents en grupos del respaldo',()=>{
   assert.throws(()=>restore(broken),/Fechas personalizadas inválidas/);
  }
 });
+
+test('acepta y valida periodObservations en alumnos del respaldo',()=>{
+ const valid=backup();
+ valid.students[0].periodObservations={p1:'Buen desempeño en lectura.'};
+ const restored=restore(valid);
+ assert.equal(restored.students[0].periodObservations.p1,'Buen desempeño en lectura.');
+
+ for(const bad of [
+  ['texto'],
+  {p1:123},
+  {p1:'x'.repeat(1001)},
+ ]){
+  const broken=backup();
+  broken.students[0].periodObservations=bad;
+  assert.throws(()=>restore(broken),/Observaciones por periodo inválidas/);
+ }
+});

@@ -102,3 +102,46 @@ test('buildGroupStudentReportsHtml genera una página por alumno respetando filt
  assert.match(allWithExtras,/Nota s1/);
  assert.match(allWithExtras,/Nota s2/);
 });
+
+test('observaciones por periodo y firma de enterado del tutor se editan y se reflejan en informes individuales y grupales',async()=>{
+ const c=reportContext();
+ const student={id:'s1',group:'g',name:'Ana López',guardian:'María López',periodObservations:{p:'<b>Avanza</b> en lectura.'}};
+ let captured=null;
+ Object.assign(c,{
+  state:{active:'g',attendance:[],suspendedDays:[],tasks:[],records:[],students:[student]},
+  group:()=>({name:'4 A',year:'2026-2027',teacher:'Mtro. Juan',director:'Dir. Luz'}),
+  assessment:()=>({periods:[{id:'p',name:'Primer periodo'},{id:'p2',name:'Segundo periodo'}],areas:[{id:'a',name:'Lenguajes'}]}),
+  weightedArea:()=>({value:9,complete:true}),
+  periodAverage:()=>9,
+  generalAverage:()=>9,
+  students:()=>[student],
+  esc:value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),
+  area:(label,name,value='')=>`<label>${label}<textarea name="${name}">${value}</textarea></label>`,
+  modal:(title,fields,submit)=>{captured={title,fields,submit}},
+  change:async fn=>{fn(c.state);return true},
+  $:()=>({querySelectorAll:()=>[],elements:{}}),
+ });
+
+ const withObs=c.generalStudentReport(student,{includeObservations:true,includeTutorSignature:true});
+ assert.match(withObs,/Observaciones y recomendaciones por periodo/);
+ assert.match(withObs,/&lt;b&gt;Avanza&lt;\/b&gt; en lectura\./);
+ assert.match(withObs,/attendance-signatures-3/);
+ assert.match(withObs,/Madre, padre o tutor · Firma de enterado/);
+ assert.match(withObs,/María López/);
+
+ const withoutObs=c.generalStudentReport(student,{includeObservations:false,includeTutorSignature:false});
+ assert.doesNotMatch(withoutObs,/Observaciones y recomendaciones por periodo/);
+ assert.doesNotMatch(withoutObs,/Firma de enterado/);
+
+ const batch=c.buildGroupStudentReportsHtml({includeObservations:true,includeTutorSignature:true});
+ assert.match(batch,/Observaciones y recomendaciones por periodo/);
+ assert.match(batch,/Firma de enterado/);
+
+ c.editPeriodObservationsModal('s1');
+ assert.ok(captured);
+ assert.match(captured.fields,/data-insert-phrase/);
+ await captured.submit({'obs-p':'  Reforzar cálculo mental  ','obs-p2':'   '});
+ assert.deepEqual({...student.periodObservations},{p:'Reforzar cálculo mental'});
+ await captured.submit({'obs-p':'  ','obs-p2':''});
+ assert.equal(student.periodObservations,undefined);
+});

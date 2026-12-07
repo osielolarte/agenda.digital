@@ -1,5 +1,12 @@
 'use strict';
-let reportStudentId='',reportIncludeIncidents=false,reportIncludeNotes=false;
+let reportStudentId='',reportIncludeIncidents=false,reportIncludeNotes=false,reportIncludeObservations=true,reportIncludeTutorSignature=true;
+const observationPhrases=[
+ 'Muestra avance constante en lectura y comprensión.',
+ 'Se sugiere reforzar el cumplimiento de tareas en casa.',
+ 'Requiere apoyo en cálculo mental y resolución de problemas.',
+ 'Mantiene excelente convivencia y participación en clase.',
+ 'Se recomienda practicar escritura y ortografía diariamente.',
+];
 function reportAttendance(student,period){
  const dates=new Set(state.attendance.filter(a=>a.group===state.active&&a.student===student&&(!period||(a.date>=period.start&&a.date<=period.end))).map(a=>a.date));
  for(const d of state.suspendedDays||[])if(d.group===state.active&&(!period||(d.date>=period.start&&d.date<=period.end)))dates.add(d.date);
@@ -24,30 +31,77 @@ function studentNotesSection(student,section){
  const text=String(student.notes||'').trim();
  return section('Notas del alumno',text?`<p class="general-report-notes">${esc(text)}</p>`:'<p class="general-report-note">Sin notas registradas para este alumno.</p>');
 }
-function generalStudentReport(student,options={includeIncidents:reportIncludeIncidents,includeNotes:reportIncludeNotes}){
+function studentPeriodObservationsSection(student,config,section){
+ const obs=student?.periodObservations;
+ if(!obs||typeof obs!=='object'||Array.isArray(obs))return '';
+ const rows=(config.periods||[]).map(p=>[p.name,String(obs[p.id]||'').trim()]).filter(([,text])=>text);
+ if(!rows.length)return '';
+ return section('Observaciones y recomendaciones por periodo',rows.map(([periodName,text])=>`<div class="report-period-observation"><strong>${esc(periodName)}:</strong> <span class="general-report-notes">${esc(text)}</span></div>`).join(''));
+}
+function generalStudentReport(student,options={includeIncidents:reportIncludeIncidents,includeNotes:reportIncludeNotes,includeObservations:reportIncludeObservations,includeTutorSignature:reportIncludeTutorSignature}){
  const g=group(),config=assessment(),number=value=>value===undefined||value===null?'—':String(Math.round(Number(value))),average=value=>value===undefined||value===null?'—':Number(value).toFixed(1),periods=config.periods;
  const summary=periods.map(p=>[p.name,...config.areas.map(a=>{const result=weightedArea(student.id,p.id,a.id);return number(result?.value)+(result&&!result.complete?'*':'')}),average(periodAverage(student.id,p.id))]);
  const section=(title,html)=>`<section class="general-report-section"><h2>${esc(title)}</h2>${html}</section>`;
  const stats=(title,headers,fn)=>section(title,reportTable(['Periodo',...headers],[...periods.map(p=>[p.name,...fn(p)]),['Ciclo completo',...fn(null)]]));
+ const observations=options?.includeObservations!==false?studentPeriodObservationsSection(student,config,section):'';
  const extras=(options?.includeIncidents?studentIncidentsSection(student,section):'')+(options?.includeNotes?studentNotesSection(student,section):'');
- return `<article class="general-student-report"><header class="general-report-heading"><div><span class="report-eyebrow">SEGUIMIENTO ESCOLAR</span><h1>Informe general del alumno</h1></div><div><strong>${esc(g.school||'Escuela: ____________________')}</strong><p>${esc(g.level||'Primaria')} · ${esc(g.name)} · ${esc(g.shift||'')}</p><p>Ciclo ${esc(g.year)} · CCT: ${esc(g.cct||'—')}</p><p>Docente: ${esc(g.teacher||'—')}</p></div></header><section class="general-report-identity"><h2>${esc(student.name)}</h2><dl>${[['Número de lista',student.listNumber],['CURP',student.curp],['Sexo',student.sex],['Nacimiento',student.birthDate?dateObject(student.birthDate).toLocaleDateString('es-MX'):''],['Tutor',student.guardian],['Teléfono',student.phone]].map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl></section>${section('Calificaciones',reportTable(['Periodo',...config.areas.map(a=>a.name),'Promedio'],summary,`<tfoot><tr><th colspan="${config.areas.length+1}">Promedio general</th><td>${average(generalAverage(student.id))}</td></tr></tfoot>`)+ '<p class="general-report-note">* Promedio provisional. Los criterios pendientes no cuentan como cero.</p>')}${stats('Asistencia',['Días con registro','Asistencias','Faltas','Retardos','Justificadas','Suspensión','% asistencia'],p=>reportAttendance(student.id,p))}${stats('Tareas',['Tareas','Entregadas','Incompletas','No entregadas','Sin registro','% cumplimiento'],p=>reportTaskCounts(student.id,p,true))}${stats('Actividades en clase y evidencias',['Actividades','Entregadas','Incompletas','No entregadas','Sin registro','% cumplimiento'],p=>reportTaskCounts(student.id,p,false))}${extras}<div class="attendance-signatures"><div><div class="signature-line"></div><strong>${esc(g.teacher||'Nombre del docente: ____________________')}</strong><p>Docente del grupo · Firma</p></div><div><div class="signature-line"></div><strong>${esc(g.director||'Nombre del Director(a): ____________________')}</strong><p>Director(a) · Firma</p></div></div></article>`;
+ const tutorSigner=options?.includeTutorSignature?`<div><div class="signature-line"></div><strong>${esc(student.guardian||'Nombre de madre, padre o tutor: ____________________')}</strong><p>Madre, padre o tutor · Firma de enterado</p></div>`:'';
+ return `<article class="general-student-report"><header class="general-report-heading"><div><span class="report-eyebrow">SEGUIMIENTO ESCOLAR</span><h1>Informe general del alumno</h1></div><div><strong>${esc(g.school||'Escuela: ____________________')}</strong><p>${esc(g.level||'Primaria')} · ${esc(g.name)} · ${esc(g.shift||'')}</p><p>Ciclo ${esc(g.year)} · CCT: ${esc(g.cct||'—')}</p><p>Docente: ${esc(g.teacher||'—')}</p></div></header><section class="general-report-identity"><h2>${esc(student.name)}</h2><dl>${[['Número de lista',student.listNumber],['CURP',student.curp],['Sexo',student.sex],['Nacimiento',student.birthDate?dateObject(student.birthDate).toLocaleDateString('es-MX'):''],['Tutor',student.guardian],['Teléfono',student.phone]].map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl></section>${section('Calificaciones',reportTable(['Periodo',...config.areas.map(a=>a.name),'Promedio'],summary,`<tfoot><tr><th colspan="${config.areas.length+1}">Promedio general</th><td>${average(generalAverage(student.id))}</td></tr></tfoot>`)+ '<p class="general-report-note">* Promedio provisional. Los criterios pendientes no cuentan como cero.</p>')}${stats('Asistencia',['Días con registro','Asistencias','Faltas','Retardos','Justificadas','Suspensión','% asistencia'],p=>reportAttendance(student.id,p))}${stats('Tareas',['Tareas','Entregadas','Incompletas','No entregadas','Sin registro','% cumplimiento'],p=>reportTaskCounts(student.id,p,true))}${stats('Actividades en clase y evidencias',['Actividades','Entregadas','Incompletas','No entregadas','Sin registro','% cumplimiento'],p=>reportTaskCounts(student.id,p,false))}${observations}${extras}<div class="attendance-signatures${options?.includeTutorSignature?' attendance-signatures-3':''}"><div><div class="signature-line"></div><strong>${esc(g.teacher||'Nombre del docente: ____________________')}</strong><p>Docente del grupo · Firma</p></div><div><div class="signature-line"></div><strong>${esc(g.director||'Nombre del Director(a): ____________________')}</strong><p>Director(a) · Firma</p></div>${tutorSigner}</div></article>`;
 }
 function generalReportView(){
  const student=students(true).find(s=>s.id===reportStudentId);
  if(!student)return pageHeading('Informe general del alumno','Selecciona un alumno de este grupo.')+'<button data-page="Alumnos">Volver a Alumnos</button>';
- return `<div class="toolbar"><button data-page="Alumnos">Volver a Alumnos</button><label class="check-label report-option"><input type="checkbox" id="report-include-incidents" ${reportIncludeIncidents?'checked':''}>Incluir incidencias</label><label class="check-label report-option"><input type="checkbox" id="report-include-notes" ${reportIncludeNotes?'checked':''}>Incluir notas del alumno</label><button class="primary" data-general-report-print>Imprimir o guardar PDF</button></div>${generalStudentReport(student)}`;
+ return `<div class="toolbar"><button data-page="Alumnos">Volver a Alumnos</button><button data-edit-period-observations="${esc(student.id)}">Observaciones del periodo</button><label class="check-label report-option"><input type="checkbox" id="report-include-observations" ${reportIncludeObservations?'checked':''}>Incluir observaciones</label><label class="check-label report-option"><input type="checkbox" id="report-include-tutor-signature" ${reportIncludeTutorSignature?'checked':''}>Firma del tutor</label><label class="check-label report-option"><input type="checkbox" id="report-include-incidents" ${reportIncludeIncidents?'checked':''}>Incluir incidencias</label><label class="check-label report-option"><input type="checkbox" id="report-include-notes" ${reportIncludeNotes?'checked':''}>Incluir notas del alumno</label><button class="primary" data-general-report-print>Imprimir o guardar PDF</button></div>${generalStudentReport(student)}`;
 }
-function buildGroupStudentReportsHtml({includeIncidents=false,includeNotes=false,includeInactive=false}={}){
- return students(includeInactive).map(student=>`<div class="general-report-page">${generalStudentReport(student,{includeIncidents,includeNotes})}</div>`).join('');
+function editPeriodObservationsModal(studentId){
+ const student=state.students.find(s=>s.id===studentId);
+ if(!student)return;
+ const config=assessment(),periods=config.periods||[];
+ if(!periods.length){toast('Configura al menos un periodo en Evaluaciones.');return;}
+ const obs=student.periodObservations||{};
+ const phrasesHtml=`<div class="observation-phrases" role="group" aria-label="Frases frecuentes"><small>Frases rápidas (clic para insertar):</small><div class="actions">${observationPhrases.map((phrase,i)=>`<button type="button" class="text-button observation-phrase-chip" data-insert-phrase="${i}">${esc(phrase)}</button>`).join('')}</div></div>`;
+ const fieldsHtml=`<p>${esc(student.name)}</p>${phrasesHtml}${periods.map(p=>area(p.name,'obs-'+p.id,obs[p.id]||'',false)).join('')}`;
+ modal('Observaciones por periodo',fieldsHtml,async f=>{
+  const next={};
+  for(const p of periods){
+   const text=String(f['obs-'+p.id]||'').trim().slice(0,1000);
+   if(text)next[p.id]=text;
+  }
+  return change(s=>{
+   const target=s.students.find(a=>a.id===studentId);
+   if(!target)return;
+   if(Object.keys(next).length)target.periodObservations=next;
+   else delete target.periodObservations;
+  });
+ },'Observaciones guardadas');
+ const form=$('#form');
+ const textareas=Array.from(form?.querySelectorAll?.('textarea')||[]);
+ let activeTextarea=textareas[0]||null;
+ for(const ta of textareas){
+  ta.maxLength=1000;
+  ta.addEventListener?.('focus',()=>{activeTextarea=ta});
+ }
+ form?.addEventListener?.('click',e=>{
+  const chip=e.target.closest?.('[data-insert-phrase]');
+  if(!chip||!activeTextarea)return;
+  const phrase=observationPhrases[Number(chip.dataset.insertPhrase)]||'';
+  if(!phrase)return;
+  const current=activeTextarea.value.trim();
+  activeTextarea.value=current?`${current} ${phrase}`:phrase;
+  activeTextarea.focus();
+ });
+}
+function buildGroupStudentReportsHtml({includeIncidents=false,includeNotes=false,includeInactive=false,includeObservations=true,includeTutorSignature=true}={}){
+ return students(includeInactive).map(student=>`<div class="general-report-page">${generalStudentReport(student,{includeIncidents,includeNotes,includeObservations,includeTutorSignature})}</div>`).join('');
 }
 function openGroupReportsModal(){
  const activeCount=students().length,totalCount=students(true).length;
  if(!totalCount){toast('Agrega alumnos primero para imprimir sus informes.');return;}
- modal('Imprimir informes del grupo',`<p>Se generará un único PDF en formato Carta (una hoja por alumno). Elige qué secciones adicionales deseas incluir:</p><label class="check-label"><input type="checkbox" name="includeIncidents">Incluir incidencias</label><label class="check-label"><input type="checkbox" name="includeNotes">Incluir notas del alumno</label><label class="check-label"><input type="checkbox" name="includeInactive">Incluir alumnos dados de baja (${totalCount-activeCount})</label><p class="attendance-help" id="group-reports-count">Se imprimirán ${activeCount} informe(s).</p>`,async f=>{
+ modal('Imprimir informes del grupo',`<p>Se generará un único PDF en formato Carta (una hoja por alumno). Elige qué secciones adicionales deseas incluir:</p><label class="check-label"><input type="checkbox" name="includeObservations" checked>Incluir observaciones por periodo</label><label class="check-label"><input type="checkbox" name="includeTutorSignature" checked>Incluir firma de enterado del tutor</label><label class="check-label"><input type="checkbox" name="includeIncidents">Incluir incidencias</label><label class="check-label"><input type="checkbox" name="includeNotes">Incluir notas del alumno</label><label class="check-label"><input type="checkbox" name="includeInactive">Incluir alumnos dados de baja (${totalCount-activeCount})</label><p class="attendance-help" id="group-reports-count">Se imprimirán ${activeCount} informe(s).</p>`,async f=>{
   const includeInactive=f.includeInactive==='on';
   if(!students(includeInactive).length)throw Error('No hay alumnos para imprimir.');
   $('#dialog').close();
-  await printGroupStudentReports({includeIncidents:f.includeIncidents==='on',includeNotes:f.includeNotes==='on',includeInactive});
+  await printGroupStudentReports({includeIncidents:f.includeIncidents==='on',includeNotes:f.includeNotes==='on',includeObservations:f.includeObservations==='on',includeTutorSignature:f.includeTutorSignature==='on',includeInactive});
   return false;
  });
  $('#form').onchange=()=>{const includeInactive=$('#form').elements.includeInactive.checked;$('#group-reports-count').textContent=`Se imprimirán ${students(includeInactive).length} informe(s).`;};
@@ -64,5 +118,7 @@ async function printGroupStudentReports(options){
 document.addEventListener('change',event=>{
  if(event.target.id==='report-include-incidents'){reportIncludeIncidents=event.target.checked;render();}
  else if(event.target.id==='report-include-notes'){reportIncludeNotes=event.target.checked;render();}
+ else if(event.target.id==='report-include-observations'){reportIncludeObservations=event.target.checked;render();}
+ else if(event.target.id==='report-include-tutor-signature'){reportIncludeTutorSignature=event.target.checked;render();}
 });
-document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.studentReport){flushTaskInputs();await saveQueue;normalizeTasks(state);reportStudentId=button.dataset.studentReport;reportIncludeIncidents=false;reportIncludeNotes=false;navigate('Informe general')}else if(button.hasAttribute('data-general-report-print'))await printGeneralStudentReport();else if(button.hasAttribute('data-print-group-reports'))openGroupReportsModal()});
+document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.studentReport){flushTaskInputs();await saveQueue;normalizeTasks(state);reportStudentId=button.dataset.studentReport;reportIncludeIncidents=false;reportIncludeNotes=false;reportIncludeObservations=true;reportIncludeTutorSignature=true;navigate('Informe general')}else if(button.dataset.editPeriodObservations){editPeriodObservationsModal(button.dataset.editPeriodObservations)}else if(button.hasAttribute('data-general-report-print'))await printGeneralStudentReport();else if(button.hasAttribute('data-print-group-reports'))openGroupReportsModal()});

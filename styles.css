@@ -378,6 +378,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.table-wrap:focu
  :root[data-color-mode="dark"] .dashboard-backup.backup-overdue .backup-alert-title{color:#f5bf6b}
  :root[data-color-mode="dark"] .danger{color:#f08a8a}
 }
+.attendance-signatures.attendance-signatures-3{gap:24px}
+.attendance-signatures.attendance-signatures-3>div{width:31%}
+.report-period-observation{margin:6px 0;font-size:12px}
+.observation-phrases{margin-top:12px;padding:10px;border:1px solid var(--agenda-border);border-radius:8px;background:var(--agenda-row)}
+.observation-phrases small{display:block;color:var(--agenda-muted);margin-bottom:8px;font-size:.78rem}
+.observation-phrases .actions{margin-top:0;gap:6px}
+.observation-phrase-chip{border:1px solid var(--agenda-border)!important;background:var(--agenda-soft)!important;border-radius:999px;padding:4px 10px!important;font-size:.76rem!important;text-align:left}
 .confirm-dialog p{white-space:pre-line;margin:14px 0 0;color:var(--agenda-text);line-height:1.55}
 .confirm-dialog .danger-primary{background:#a04747;border-color:#a04747;color:#fff}
 .confirm-dialog .danger-primary:hover{background:#873838}
