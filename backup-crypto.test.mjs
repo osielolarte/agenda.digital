@@ -78,3 +78,55 @@ test('groupDashboard muestra la última fecha de respaldo cuando es válida',()=
  assert.match(html,/Última descarga de respaldo:/);
  assert.doesNotMatch(html,/Todavía no has descargado/);
 });
+
+test('summarizeBackup, verifyBackupFile y updateStorageUsage validan sin sobrescribir ni alterar datos',async()=>{
+ const state={version:1,active:'g1',groups:[{id:'g1',name:'Actual',year:'2026-2027',min:5,max:10,pass:6}],students:[],attendance:[],evaluations:[],tasks:[],records:[]};
+ const verifyStatus={textContent:''};
+ const storageEl={textContent:''};
+ const submitButton={textContent:'Guardar'};
+ let captured=null,changeCalls=0;
+ const payload={
+  version:1,active:'g2',
+  groups:[{id:'g2',name:'Respaldado',year:'2026-2027',min:5,max:10,pass:6}],
+  students:[{id:'s1',group:'g2',name:'Ana',listNumber:1,active:true}],
+  attendance:[{group:'g2',student:'s1',date:'2026-09-01',status:'Presente'}],
+  evaluations:[],
+  tasks:[{id:'t1',group:'g2',title:'T1',done:{}}],
+  records:[{id:'r1',group:'g2',title:'Inc',body:'X',type:'Incidencias'}],
+ };
+ const appSrc=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
+ const validationSlice=appSrc.slice(appSrc.indexOf('function validateBackupIds('),appSrc.indexOf("$('#import').onchange"));
+ const ctx=vm.createContext({
+  crypto,TextEncoder,TextDecoder,Blob,Uint8Array,btoa,atob,navigator:{storage:{estimate:async()=>({usage:1536*1024,quota:50*1024*1024})}},
+  document:{querySelector:s=>({'#dialog':{},'#form button[type=submit]':submitButton,'#backup-verify-status':verifyStatus,'#storage-usage':storageEl}[s]||null)},
+  validateAssessment(){},validateTaskDetails(){},
+  $:(s)=>({'#dialog':{addEventListener(){}},'#form':{querySelectorAll:()=>[]},'#form button[type=submit]':submitButton,'#backup-verify-status':verifyStatus,'#storage-usage':storageEl}[s]||null),
+  field:(l,n,t)=>`<input name="${n}" type="${t}">`,
+  modal:(title,fields,submit)=>{captured={title,fields,submit}},
+  change:async()=>{changeCalls++;return true},
+  toast(){},
+  state,
+ });
+ vm.runInContext(validationSlice+'\n'+fs.readFileSync(new URL('./backup-crypto.js',import.meta.url),'utf8'),ctx);
+
+ const secret='respaldo-seguro-de-12-chars';
+ const encrypted=await ctx.encryptBackup(payload,secret);
+ const encJson=JSON.stringify(encrypted);
+ await ctx.verifyBackupFile({size:encJson.length,text:async()=>encJson});
+ assert.ok(captured,'Debe pedir contraseña para verificar archivo cifrado');
+ assert.equal(await captured.submit({password:secret}),true);
+ assert.equal(changeCalls,0,'Verificar no debe modificar IndexedDB ni state');
+ assert.equal(state.groups[0].name,'Actual');
+ assert.match(verifyStatus.textContent,/Respaldo cifrado válido: 1 grupo\(s\), 1 alumno\(s\), 1 asistencia\(s\), 1 tarea\(s\) y 1 incidencia\(s\)\./);
+
+ // Legacy JSON verification
+ const rawJson=JSON.stringify(payload);
+ await ctx.verifyBackupFile({size:rawJson.length,text:async()=>rawJson});
+ assert.match(verifyStatus.textContent,/Respaldo JSON \(sin cifrar\) válido:/);
+ assert.equal(changeCalls,0);
+
+ assert.equal(ctx.formatBytes(512),'512 B');
+ assert.equal(ctx.formatBytes(1536),'1.5 KB');
+ await ctx.updateStorageUsage();
+ assert.match(storageEl.textContent,/1\.5 MB.*50\.0 MB/);
+});

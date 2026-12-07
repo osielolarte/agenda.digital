@@ -57,4 +57,50 @@ async function importBackupFile(file){
   $('#form button[type=submit]').textContent='Descifrar y restaurar';
  }else{if(file.size>20*1024*1024)throw Error('El respaldo supera los 20 MB');if(await restoreBackupData(parsed,true))toast('Respaldo restaurado')}
 }
+ function summarizeBackup(data){
+ const valid=validateBackup(data);
+ return {
+  groups:valid.groups.length,
+  students:valid.students.length,
+  attendance:valid.attendance.length,
+  tasks:valid.tasks.length,
+  incidents:valid.records.filter(r=>r.type==='Incidencias').length,
+ };
+}
+function formatBytes(bytes){
+ if(!Number.isFinite(bytes)||bytes<1024)return `${Math.max(0,Math.round(bytes||0))} B`;
+ if(bytes<1024*1024)return `${(bytes/1024).toFixed(1)} KB`;
+ return `${(bytes/(1024*1024)).toFixed(1)} MB`;
+}
+async function updateStorageUsage(target=(typeof $==='function'?$('#storage-usage'):null)){
+ if(!target)return;
+ if(!navigator.storage?.estimate){target.textContent='';return;}
+ try{
+  const {usage,quota}=await navigator.storage.estimate();
+  target.textContent=Number.isFinite(usage)?`Uso aproximado en este navegador: ${formatBytes(usage)}${Number.isFinite(quota)?` de ${formatBytes(quota)} disponibles`:''}.`:'';
+ }catch{target.textContent='';}
+}
+function showBackupVerifyResult(summary,encrypted){
+ const msg=`${encrypted?'Respaldo cifrado válido':'Respaldo JSON (sin cifrar) válido'}: ${summary.groups} grupo(s), ${summary.students} alumno(s), ${summary.attendance} asistencia(s), ${summary.tasks} tarea(s) y ${summary.incidents} incidencia(s). Tus datos actuales no se han modificado.`;
+ const statusEl=typeof $==='function'?$('#backup-verify-status'):null;
+ if(statusEl)statusEl.textContent=msg;
+ toast('Respaldo válido e íntegro');
+ return summary;
+}
+async function verifyBackupFile(file){
+ if(!file)return;
+ if(file.size>28*1024*1024)throw Error('El archivo de respaldo supera los 28 MB');
+ const parsed=JSON.parse(await file.text());
+ if(parsed?.format===BACKUP_FORMAT){
+  modal('Verificar respaldo cifrado','<p>Escribe la contraseña del archivo para comprobar que descifra correctamente y no está dañado. No se reemplazarán tus datos actuales.</p>'+field('Contraseña del respaldo','password','password','','required maxlength="1024" autocomplete="off"'),async f=>{
+   const summary=summarizeBackup(await decryptBackup(parsed,f.password));
+   showBackupVerifyResult(summary,true);
+   return true;
+  },'Respaldo verificado');
+  $('#form button[type=submit]').textContent='Verificar archivo';
+  return;
+ }
+ if(file.size>20*1024*1024)throw Error('El respaldo supera los 20 MB');
+ showBackupVerifyResult(summarizeBackup(parsed),false);
+}
 $('#dialog').addEventListener('close',()=>{for(const input of $('#form').querySelectorAll('input[type=password]'))input.value='';$('#form button[type=submit]').textContent='Guardar'});
