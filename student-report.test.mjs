@@ -145,3 +145,28 @@ test('observaciones por periodo y firma de enterado del tutor se editan y se ref
  await captured.submit({'obs-p':'  ','obs-p2':''});
  assert.equal(student.periodObservations,undefined);
 });
+
+test('buildCitationPrintHtml genera citatorio en modo doble (original + acuse) o sencillo con escape HTML',()=>{
+ const c=reportContext();
+ const student={id:'s1',group:'g',name:'Ana López',guardian:'María <Tutor>'};
+ Object.assign(c,{
+  state:{active:'g',attendance:[],suspendedDays:[],tasks:[],records:[],students:[student]},
+  group:()=>({id:'g',name:'4.º A',year:'2026-2027',school:'Esc. Juárez',cct:'15EPR0001A',teacher:'Mtro. Juan',director:'Dir. Luz'}),
+  students:()=>[student],
+  esc:value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),
+  dateObject:v=>new Date(v+'T12:00:00'),
+ });
+
+ const dual=c.buildCitationPrintHtml({studentId:'s1',date:'2026-12-10',time:'08:30',place:'Salón 4.º A',reason:'<script>x</script>Seguimiento académico',twoCopies:true});
+ assert.match(dual,/ORIGINAL · PARA MADRE, PADRE O TUTOR/);
+ assert.match(dual,/ACUSE DE RECIBIDO · PARA EL DOCENTE/);
+ assert.match(dual,/citation-cut-line/);
+ assert.match(dual,/María &lt;Tutor&gt;/);
+ assert.match(dual,/&lt;script&gt;x&lt;\/script&gt;Seguimiento académico/);
+ assert.doesNotMatch(dual,/<script>/);
+ assert.equal((dual.match(/class="citation-slip"/g)||[]).length,2);
+
+ const single=c.buildCitationPrintHtml({studentId:'s1',date:'2026-12-10',time:'08:30',place:'Dirección',reason:'Entrega de boleta',twoCopies:false});
+ assert.equal((single.match(/class="citation-slip"/g)||[]).length,1);
+ assert.doesNotMatch(single,/citation-cut-line/);
+});

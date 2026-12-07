@@ -115,10 +115,51 @@ async function printGroupStudentReports(options){
  flushTaskInputs();await saveQueue;const html=buildGroupStudentReportsHtml(options);if(!html)return;
  $('#attendance-print')?.remove();const print=document.createElement('section');print.id='attendance-print';print.className='general-report-print general-report-batch';print.innerHTML='<style media="print">@page{size:letter portrait;margin:10mm}</style>'+html;document.body.appendChild(print);await fitGeneralReportsToPages(print);document.body.classList.add('attendance-printing');window.print();
 }
+function buildCitationSlipHtml(g,student,details,copyLabel){
+ const dateText=details.date?dateObject(details.date).toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'____________________';
+ return `<section class="citation-slip"><header class="citation-slip-head"><div><span class="print-kicker">${esc(copyLabel)}</span><h2>Citatorio escolar</h2><p>${esc(g.school||'Escuela: ____________________')} · CCT ${esc(g.cct||'—')}</p></div><div class="citation-slip-group"><strong>${esc(g.name||'')}</strong><p>Ciclo ${esc(g.year||'')}</p></div></header><div class="citation-meta"><span><strong>Alumno(a):</strong> ${esc(student?.name||'____________________')}</span><span><strong>Madre, padre o tutor:</strong> ${esc(student?.guardian||'____________________')}</span><span><strong>Cita:</strong> ${esc(dateText)} · ${esc(details.time||'—')} h</span><span><strong>Lugar:</strong> ${esc(details.place||'Salón de clases')}</span></div><div class="citation-body"><strong>Asunto / motivo de la cita:</strong><p>${esc(details.reason||'Atender asuntos relacionados con el aprovechamiento y seguimiento escolar del alumno(a).')}</p></div><div class="citation-signers"><div><div class="signature-line"></div><strong>${esc(g.teacher||'Docente del grupo')}</strong><p>Docente del grupo · Firma</p></div><div><div class="signature-line"></div><strong>${esc(student?.guardian||'Madre, padre o tutor')}</strong><p>Firma de enterado</p></div></div></section>`;
+}
+function buildCitationPrintHtml({studentId,date,time,place,reason,twoCopies=true}={}){
+ const g=group()||{};
+ const student=students(true).find(s=>s.id===studentId)||students(true)[0];
+ const details={date,time,place,reason};
+ const original=buildCitationSlipHtml(g,student,details,'ORIGINAL · PARA MADRE, PADRE O TUTOR');
+ if(!twoCopies)return `<article class="activity-print-page"><div class="activity-page-content citation-sheet">${original}</div></article>`;
+ const receipt=buildCitationSlipHtml(g,student,details,'ACUSE DE RECIBIDO · PARA EL DOCENTE');
+ return `<article class="activity-print-page"><div class="activity-page-content citation-sheet">${original}<div class="citation-cut-line"><span>✂ Cortar por la línea punteada</span></div>${receipt}</div></article>`;
+}
+async function printCitation(details){
+ if(typeof flushTaskInputs==='function')flushTaskInputs();
+ if(typeof saveQueue!=='undefined')await saveQueue;
+ $('#attendance-print')?.remove();
+ const print=document.createElement('section');
+ print.id='attendance-print';
+ print.className='activity-report-print student-report-print citation-print';
+ print.innerHTML='<style media="print">@page{size:letter portrait;margin:10mm}</style>'+buildCitationPrintHtml(details);
+ document.body.appendChild(print);
+ await fitStudentReportPage(print,print.querySelector('.activity-page-content'));
+ print.dataset.printReady='true';
+ document.body.classList.add('attendance-printing');
+ window.print();
+}
+function openCitationModal({studentId='',reason=''}={}){
+ const list=students(true);
+ if(!list.length){toast('Agrega alumnos primero para generar un citatorio.');return;}
+ const selectedId=list.some(s=>s.id===studentId)?studentId:list[0].id;
+ const fieldsHtml=selectField('Alumno(a)','studentId',list.map(s=>[s.id,`${s.listNumber||'—'}. ${s.name}`]),selectedId)+field('Fecha de la cita','date','date',today(),'required')+field('Hora','time','time','08:00','required')+field('Lugar','place','text','Salón de clases','required maxlength="120"')+area('Motivo / asunto','reason',reason,true)+'<label class="check-label"><input type="checkbox" name="twoCopies" checked>Imprimir 2 tantos en la misma hoja (original y acuse recortable)</label>';
+ modal('Generar citatorio',fieldsHtml,async f=>{
+  if(!f.reason.trim())throw Error('Escribe el motivo del citatorio');
+  $('#dialog').close();
+  await printCitation({studentId:f.studentId,date:f.date,time:f.time,place:f.place.trim(),reason:f.reason.trim(),twoCopies:f.twoCopies==='on'});
+  return false;
+ });
+ const submitButton=$('#form button[type=submit]');
+ if(submitButton)submitButton.textContent='Imprimir o guardar PDF';
+}
 document.addEventListener('change',event=>{
  if(event.target.id==='report-include-incidents'){reportIncludeIncidents=event.target.checked;render();}
  else if(event.target.id==='report-include-notes'){reportIncludeNotes=event.target.checked;render();}
  else if(event.target.id==='report-include-observations'){reportIncludeObservations=event.target.checked;render();}
  else if(event.target.id==='report-include-tutor-signature'){reportIncludeTutorSignature=event.target.checked;render();}
 });
-document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.studentReport){flushTaskInputs();await saveQueue;normalizeTasks(state);reportStudentId=button.dataset.studentReport;reportIncludeIncidents=false;reportIncludeNotes=false;reportIncludeObservations=true;reportIncludeTutorSignature=true;navigate('Informe general')}else if(button.dataset.editPeriodObservations){editPeriodObservationsModal(button.dataset.editPeriodObservations)}else if(button.hasAttribute('data-general-report-print'))await printGeneralStudentReport();else if(button.hasAttribute('data-print-group-reports'))openGroupReportsModal()});
+document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.studentReport){flushTaskInputs();await saveQueue;normalizeTasks(state);reportStudentId=button.dataset.studentReport;reportIncludeIncidents=false;reportIncludeNotes=false;reportIncludeObservations=true;reportIncludeTutorSignature=true;navigate('Informe general')}else if(button.dataset.editPeriodObservations){editPeriodObservationsModal(button.dataset.editPeriodObservations)}else if(button.hasAttribute('data-open-citation')){openCitationModal()}else if(button.dataset.incidentCitation){const rec=(state.records||[]).find(r=>r.id===button.dataset.incidentCitation);openCitationModal({studentId:rec?.student||'',reason:rec?`Seguimiento a incidencia folio ${String(rec.folio||'—').padStart(4,'0')}: ${rec.body||''}`:''})}else if(button.hasAttribute('data-general-report-print'))await printGeneralStudentReport();else if(button.hasAttribute('data-print-group-reports'))openGroupReportsModal()});
