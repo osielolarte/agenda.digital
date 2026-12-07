@@ -47,7 +47,12 @@ test('OAuth valida origen y estado, protege la sesión y renueva acceso sin expo
 
   let challenge;
   let exchanges = 0;
+  let revokedToken = null;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://oauth2.googleapis.com/revoke') {
+      revokedToken = options.body.get('token');
+      return new Response(null, { status: 200 });
+    }
     assert.equal(url, 'https://oauth2.googleapis.com/token');
     exchanges++;
     assert.equal(options.body.get('client_secret'), config.GOOGLE_CLIENT_SECRET);
@@ -57,7 +62,7 @@ test('OAuth valida origen y estado, protege la sesión y renueva acceso sin expo
       assert.equal(createHash('sha256').update(options.body.get('code_verifier')).digest('base64url'), challenge);
       return Response.json({ refresh_token: 'refresh-test', scope: appData });
     }
-    assert.equal(options.body.get('grant_type'), 'refresh_token');
+    assert.equal(options.body.get('grant_type') === 'refresh_token', true);
     assert.equal(options.body.get('refresh_token'), 'refresh-test');
     return Response.json({ access_token: 'access-test', expires_in: 3600 });
   });
@@ -97,6 +102,37 @@ test('OAuth valida origen y estado, protege la sesión y renueva acceso sin expo
   const tampered = await request('POST', '?action=token', { ...withSession, cookie: withSession.cookie.replace(/=(.)./, '=$1!') });
   assert.equal(tampered.statusCode, 401);
   const disconnected = await request('POST', '?action=disconnect', withSession);
+  assert.equal(disconnected.statusCode, 200);
+  assert.equal(revokedToken, 'refresh-test');
   assert.ok(disconnected.headers['Set-Cookie'].every(value => value.includes('Max-Age=0')));
   assert.equal((await request('POST', '?action=token', sameOrigin)).statusCode, 401);
+});
+
+test('disconnect limpia cookies locales incluso si la revocación remota en Google falla', async t => {
+  const origin = 'https://agenda.ejemplo.test';
+  useEnvironment(t, {
+    GOOGLE_CLIENT_ID: 'client-test',
+    GOOGLE_CLIENT_SECRET: 'secret-test',
+    DRIVE_ORIGIN: origin,
+    DRIVE_SESSION_SECRET: 'ab'.repeat(32),
+  });
+  let challenge;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://oauth2.googleapis.com/revoke') {
+      throw Error('Fallo de red simulado');
+    }
+    assert.equal(createHash('sha256').update(options.body.get('code_verifier')).digest('base64url'), challenge);
+    return Response.json({ refresh_token: 'refresh-offline', scope: 'https://www.googleapis.com/auth/drive.appdata' });
+  });
+  const sameOrigin = { origin, 'content-type': 'application/json' };
+  const start = await request('POST', '?action=start', sameOrigin);
+  const authorize = new URL(JSON.parse(start.body).url);
+  challenge = authorize.searchParams.get('code_challenge');
+  const pending = { cookie: start.headers['Set-Cookie'].split(';')[0] };
+  const callback = await request('GET', '?code=c&state=' + authorize.searchParams.get('state'), pending);
+  const sessionCookie = callback.headers['Set-Cookie'][1].split(';')[0];
+
+  const disconnected = await request('POST', '?action=disconnect', { ...sameOrigin, cookie: sessionCookie });
+  assert.equal(disconnected.statusCode, 200);
+  assert.ok(disconnected.headers['Set-Cookie'].every(value => value.includes('Max-Age=0')));
 });

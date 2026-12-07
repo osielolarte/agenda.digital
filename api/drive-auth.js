@@ -6,6 +6,7 @@ const scope = 'https://www.googleapis.com/auth/drive.appdata';
 const appDataScopes = new Set([scope, 'https://www.googleapis.com/auth/drive.appfolder']);
 const authPath = '/api/drive-auth';
 const tokenURL = 'https://oauth2.googleapis.com/token';
+const revokeURL = 'https://oauth2.googleapis.com/revoke';
 const sessionAge = 60 * 60 * 24 * 180;
 const stateAge = 60 * 10;
 
@@ -136,6 +137,17 @@ module.exports = async function driveAuth(req, res) {
       return json(res, 200, { url: url.href });
     }
     if (action === 'disconnect') {
+      const session = unseal(config, config.session, readCookie(req, config.session));
+      if (session?.token) {
+        try {
+          await fetch(revokeURL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ token: session.token }),
+            signal: AbortSignal.timeout(8000),
+          });
+        } catch {}
+      }
       res.setHeader('Set-Cookie', [cookie(config, config.session), cookie(config, config.state)]);
       return json(res, 200);
     }
