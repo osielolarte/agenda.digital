@@ -316,6 +316,7 @@ const driveFieldNames = {
   birthDate: 'Fecha de nacimiento', kind: 'Tipo de actividad', school: 'Escuela', teacher: 'Docente',
   grades: 'Calificaciones', deliveries: 'Entregas', value: 'Valor', actions: 'Acciones',
   agreements: 'Acuerdos', followup: 'Seguimiento', assessment: 'Configuración de evaluaciones',
+  category: 'Categoría', isTask: 'Es pendiente', done: 'Completado', pinned: 'Fijado', grade: 'Grado',
 };
 
 function driveFieldValue(field, value) {

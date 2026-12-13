@@ -1,4 +1,4 @@
-# Revisión de seguridad — Actualizada el 6 de diciembre de 2026
+# Revisión de seguridad — Actualizada el 12 de diciembre de 2026
 
 La revisión original (11 de octubre de 2026) abarca la aplicación estática, IndexedDB, los respaldos, la generación de HTML y documentos de impresión, el service worker y las cabeceras de Vercel. La sincronización añadida posteriormente cifra los registros en el navegador con AES-256-GCM y deriva la clave con PBKDF2-SHA256. La función de Vercel intercambia credenciales OAuth y usa una cookie de sesión cifrada y HttpOnly. Google Drive recibe los cambios cifrados en el espacio privado de la aplicación (`compactación v1` con conservación de tombstones para clientes sin conexión). [Configuración y pruebas de la integración](README.md#sincronización-con-google-drive).
 
@@ -16,7 +16,7 @@ La CSP incorpora `form-action 'self'`, `worker-src 'self'` y `frame-src 'self'`.
 
 ## Validación y límites
 
-- 104 pruebas unitarias automatizadas (`node --test *.test.mjs`) que cubren cifrado, compactación, conflictos y revocación OAuth real en Drive, validación y verificación no destructiva de respaldos (incluidas `periodObservations` y `note` en asistencia), filtro multigrado, escapes HTML, exportación CSV segura, motor único de impresión, calendario escolar, citatorios, preferencias UI y atajos de teclado, accesos directos PWA y caché del Service Worker (`v45`).
+- 111 pruebas unitarias automatizadas (`node --test *.test.mjs`) que cubren cifrado, compactación, conflictos y revocación OAuth real en Drive, validación y verificación no destructiva de respaldos (incluidas `periodObservations`, `note` en asistencia y entradas del `Diario docente`), filtro multigrado, escapes HTML, exportación CSV segura, motor único de impresión, calendario escolar, citatorios, preferencias UI y atajos de teclado, accesos directos PWA y caché del Service Worker (`v46`).
 - Pruebas E2E en navegador real (`node e2e/smoke.mjs` vía Chrome DevTools Protocol): creación y persistencia real en IndexedDB tras recargar, registro de Service Worker, modo privacidad y modo oscuro, impresión unificada y diálogo de confirmación sin errores de consola ni CSP.
 - El service worker (`sw.js`) solo precarga y atiende recursos propios y conocidos; no guarda registros de alumnos en Cache Storage. IndexedDB sigue siendo el almacenamiento local de datos personales y `localStorage` almacena únicamente la preferencia visual `agenda-color-mode`.
 - Los datos de IndexedDB y los respaldos JSON antiguos **no están cifrados**. Los nuevos respaldos incorporan cifrado local con contraseña (AES-256-GCM/PBKDF2-SHA256), autenticación de contenido y parámetros acotados; el usuario debe conservar su contraseña. La aplicación no proporciona control de acceso local: cualquier persona con acceso al perfil del navegador puede leer sus datos. Proteger el dispositivo y los respaldos sigue siendo necesario; esto no se resuelve con cabeceras HTTP.

@@ -137,7 +137,7 @@ test('confirmDialog usa #confirm-dialog y resuelve true/false según la acción'
 });
 
 test('ningún módulo usa window.confirm() directo sin pasar por confirmDialog', () => {
-  for (const file of ['app.js', 'attendance.js', 'backup-crypto.js', 'dashboard.js', 'drive-sync.js', 'evaluations.js', 'incidents.js', 'tasks.js']) {
+  for (const file of ['app.js', 'attendance.js', 'backup-crypto.js', 'dashboard.js', 'diary.js', 'drive-sync.js', 'evaluations.js', 'incidents.js', 'tasks.js']) {
     const src = fs.readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /(?<![.\w])confirm\(/, `${file} no debe llamar confirm() directo`);
     assert.match(src, /\bconfirmDialog\b/, `${file} debe usar confirmDialog`);
