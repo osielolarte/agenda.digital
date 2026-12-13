@@ -114,3 +114,18 @@ async function fitGeneralReportPages(print,targets){
 }
 async function fitGeneralReportToPage(print){return fitGeneralReportPages(print,[])}
 async function fitGeneralReportsToPages(print){return fitGeneralReportPages(print,Array.from(print.querySelectorAll('.general-report-page')))}
+async function printLetterPage({className='',html='',orientation='portrait'}={}){
+ if(typeof saveQueue!=='undefined')await saveQueue;
+ const previous=typeof $==='function'?$('#attendance-print'):document.querySelector?.('#attendance-print');
+ previous?.remove();
+ const print=document.createElement('section');
+ print.id='attendance-print';
+ print.className=['activity-report-print','student-report-print',className].filter(Boolean).join(' ');
+ print.innerHTML=`<style media="print">@page{size:letter ${orientation};margin:10mm}</style>${html}`;
+ document.body.appendChild(print);
+ await fitStudentReportPage(print,print.querySelector('.activity-page-content'));
+ print.dataset.printReady='true';
+ document.body.classList.add('attendance-printing');
+ window.print();
+ return print;
+}

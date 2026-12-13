@@ -9,7 +9,11 @@ const observationPhrases=[
 ];
 function reportAttendance(student,period){
  const dates=new Set(state.attendance.filter(a=>a.group===state.active&&a.student===student&&(!period||(a.date>=period.start&&a.date<=period.end))).map(a=>a.date));
- for(const d of state.suspendedDays||[])if(d.group===state.active&&(!period||(d.date>=period.start&&d.date<=period.end)))dates.add(d.date);
+ for(const d of state.suspendedDays||[])if(d.group===state.active&&d.active!==false&&(!period||(d.date>=period.start&&d.date<=period.end)))dates.add(d.date);
+ if(period&&typeof calendarSuspendedDatesInRange==='function'&&typeof suspendedDay==='function'){
+  const g=typeof group==='function'?group():null;
+  for(const item of calendarSuspendedDatesInRange(period.start,period.end,g))if(suspendedDay(item.date))dates.add(item.date);
+ }
  const counts=attendanceTotals({id:student},[...dates].map(value=>({value})));
  return [dates.size,counts.A,counts.F,counts.R,counts.J,counts.S,counts.percent];
 }

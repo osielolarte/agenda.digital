@@ -51,3 +51,61 @@ function sepCalendarEventsForCycle(year) {
   const cycle = normalizeSchoolCycle(year);
   return (sepSchoolCalendars[cycle] || []).map(event => ({ ...event, source: 'sep' }));
 }
+function formatCalendarSuspensionTitle(title, source = 'sep') {
+  const clean = String(title || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  if (!clean || source !== 'sep') return clean;
+  const lowered = clean.toLowerCase();
+  const formatted = lowered.charAt(0).toUpperCase() + lowered.slice(1);
+  return formatted
+    .replace(/\bcte\b/g, 'CTE')
+    .replace(/\bsep\b/g, 'SEP')
+    .replace(/\bconsejo técnico escolar\b/g, 'Consejo Técnico Escolar')
+    .replace(/\bsemana santa\b/g, 'Semana Santa');
+}
+function sepSuspensionPriority(event) {
+  if (!event) return 0;
+  if (event.source === 'custom') return event.category === 'Suspensión' ? 1 : 0;
+  const category = String(event.category || '');
+  if (category === 'SEP,Vacaciones') return 2;
+  if (category === 'SEP,CTE') return 3;
+  if (category === 'SEP,Suspensión') return 4;
+  if (category === 'SEP,Calificaciones') return 5;
+  if (category === 'SEP,Receso') return 6;
+  return 0;
+}
+function calendarSuspensionForDate(isoDate, targetGroup) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || '')) return null;
+  const day = new Date(isoDate + 'T12:00:00').getDay();
+  if (day === 0 || day === 6) return null;
+  const sep = sepCalendarEventsForCycle(targetGroup?.year);
+  const custom = Array.isArray(targetGroup?.customEvents)
+    ? targetGroup.customEvents.map(ev => ({ ...ev, source: 'custom' }))
+    : [];
+  const matches = [...sep, ...custom]
+    .filter(ev => sepSuspensionPriority(ev) > 0 && isoDate >= ev.start && isoDate < ev.end)
+    .sort((a, b) => sepSuspensionPriority(a) - sepSuspensionPriority(b));
+  if (!matches.length) return null;
+  const best = matches[0];
+  return {
+    date: isoDate,
+    description: formatCalendarSuspensionTitle(best.title, best.source),
+    source: best.source,
+    start: best.start,
+    end: best.end,
+  };
+}
+function calendarSuspendedDatesInRange(startIso, endIso, targetGroup) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso || '') || !/^\d{4}-\d{2}-\d{2}$/.test(endIso || '') || startIso > endIso) {
+    return [];
+  }
+  const list = [];
+  const cur = new Date(startIso + 'T12:00:00');
+  while (true) {
+    const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+    if (iso > endIso) break;
+    const info = calendarSuspensionForDate(iso, targetGroup);
+    if (info) list.push(info);
+    cur.setDate(cur.getDate() + 1);
+  }
+  return list;
+}

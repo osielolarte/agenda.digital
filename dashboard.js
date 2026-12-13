@@ -73,7 +73,7 @@ function dashboardGroupsOverview(now=today()){
  if(activeGroups.length<2)return '';
  const rows=activeGroups.map(item=>{
   const roster=(state.students||[]).filter(s=>s.group===item.id&&s.active!==false);
-  const suspended=(state.suspendedDays||[]).some(d=>d.group===item.id&&d.date===now);
+  const suspended=typeof suspendedDay==='function'?suspendedDay(now,item):(state.suspendedDays||[]).some(d=>d.group===item.id&&d.date===now&&d.active!==false);
   const dayMarks=(state.attendance||[]).filter(a=>a.group===item.id&&a.date===now&&roster.some(s=>s.id===a.student));
   const presentToday=dayMarks.filter(a=>['Presente','Retardo'].includes(a.status)).length;
   const attLabel=suspended?'Día suspendido':dayMarks.length?`${presentToday}/${roster.length} presentes`:'Sin registro hoy';

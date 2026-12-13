@@ -195,9 +195,102 @@ test('fitAttendanceToPage y fitGeneralReportPages están centralizados y aplican
 });
 
 test('ningún módulo secundario duplica la creación de iframe para impresión', () => {
-  for (const file of ['attendance.js', 'student-report.js', 'tasks.js']) {
+  for (const file of ['attendance.js', 'student-report.js', 'tasks.js', 'birthdays.js', 'diary.js']) {
     const src = source(file);
     assert.doesNotMatch(src, /createElement\(['"]iframe['"]\)/, `${file} no debe crear iframes duplicados`);
   }
   assert.match(source('tasks.js'), /\bwithPrintFrame\(/);
+});
+
+test('printLetterPage centraliza impresión Carta y birthdays.js la utiliza sin duplicar montaje', async () => {
+  const appendedFrames = [];
+  const addedClasses = [];
+  const printNodes = [];
+  let printed = 0;
+  const body = {
+    classList: { add: c => addedClasses.push(c), remove() {} },
+    appendChild(node) {
+      if (node.tagName === 'IFRAME') appendedFrames.push(node);
+      else printNodes.push(node);
+      return node;
+    },
+  };
+  const CSSRule = { MEDIA_RULE: 4, STYLE_RULE: 1 };
+  const document = {
+    styleSheets: [],
+    documentElement: { dataset: { theme: 'blue' } },
+    body,
+    addEventListener() {},
+    querySelector(sel) {
+      return sel === '#attendance-print' ? printNodes.at(-1) || null : null;
+    },
+    createElement(tag) {
+      if (tag === 'iframe') {
+        const docHead = createFakeNode('head');
+        const docBody = createFakeNode('body');
+        const iframeDoc = {
+          documentElement: { dataset: {} },
+          head: docHead,
+          body: docBody,
+          fonts: { ready: Promise.resolve() },
+          open() {},
+          write() {},
+          close() {},
+          createElement(innerTag) { return createFakeNode(innerTag); },
+        };
+        const frame = createFakeNode('iframe');
+        frame.contentDocument = iframeDoc;
+        return frame;
+      }
+      const n = createFakeNode(tag, { scrollHeight: 1500, rectHeight: 1500 });
+      n.setInner = v => { n.innerHTML = v; };
+      Object.defineProperty(n, 'innerHTML', {
+        get() { return this._html || ''; },
+        set(v) {
+          this._html = v;
+          if (!this.children.some(ch => ch.classList?.contains('activity-page-content'))) {
+            this.appendChild(createFakeNode('div', { classList: ['activity-page-content'], scrollHeight: 1500, rectHeight: 1500 }));
+          }
+        },
+      });
+      return n;
+    },
+  };
+  const c = vm.createContext({
+    CSSRule,
+    document,
+    $: sel => document.querySelector(sel),
+    saveQueue: Promise.resolve(),
+    window: { print() { printed++; } },
+    group: () => ({ id: 'g1', name: 'Multigrado 3.º, 4.º', year: '2026-2027', teacher: 'Mtra. Luz', groupType: 'multi', grades: [3, 4] }),
+    students: () => [
+      { id: 's1', name: 'Ana 3ro', birthDate: '2017-05-10', studentGrade: 3 },
+      { id: 's2', name: 'Luis 4to', birthDate: '2016-09-12', studentGrade: 4 },
+    ],
+    activeGradeFilter: () => '3',
+    filterStudentsByGrade: list => list.filter(s => String(s.studentGrade) === '3'),
+    multiGradeFilterBar: () => '<div class="grade-filter-bar">3.º</div>',
+    pageHeading: (t, s, a = '') => `<h1>${t}</h1><p>${s}</p>${a}`,
+    esc: v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])),
+  });
+  vm.runInContext(source('print.js') + '\n' + source('birthdays.js'), c);
+
+  const viewHtml = c.birthdaysView();
+  assert.match(viewHtml, /grade-filter-bar/);
+  assert.ok(viewHtml.includes('Ana 3ro'));
+  assert.ok(!viewHtml.includes('Luis 4to'));
+
+  await c.printBirthdays();
+  assert.equal(printed, 1);
+  assert.equal(printNodes.length, 1);
+  assert.equal(printNodes[0].id, 'attendance-print');
+  assert.match(printNodes[0].className, /birthday-print/);
+  assert.match(printNodes[0].innerHTML, /@page\{size:letter portrait;margin:10mm\}/);
+  assert.equal(printNodes[0].dataset.printReady, 'true');
+  assert.ok(addedClasses.includes('attendance-printing'));
+
+  const bSrc = source('birthdays.js');
+  assert.match(bSrc, /\bprintLetterPage\(/);
+  assert.doesNotMatch(bSrc, /window\.print\(/);
+  assert.doesNotMatch(bSrc, /#attendance-print/);
 });

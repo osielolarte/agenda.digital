@@ -129,3 +129,14 @@ test('acepta y valida note en registros de asistencia del respaldo',()=>{
   assert.throws(()=>restore(broken),/Asistencia inválida/);
  }
 });
+
+test('acepta y valida campo booleano active en suspendedDays del respaldo',()=>{
+ const valid=backup();
+ valid.suspendedDays=[{group:valid.groups[0].id,date:'2026-09-16',description:'',active:false}];
+ const restored=restore(valid);
+ assert.equal(restored.suspendedDays[0].active,false);
+
+ const broken=backup();
+ broken.suspendedDays=[{group:broken.groups[0].id,date:'2026-09-16',description:'',active:'no'}];
+ assert.throws(()=>restore(broken),/Suspensiones inválidas/);
+});
