@@ -242,7 +242,7 @@ test('buildDescriptiveSheetHtml genera el formato completo con escape HTML, tema
     }],
   });
 
-  const html = c.buildDescriptiveSheetHtml(state.students[0], c.studentDescriptiveSheet('s1'), { style: 'institutional', includeDirector: true });
+  const html = c.buildDescriptiveSheetHtml(state.students[0], c.studentDescriptiveSheet('s1'), { style: 'institutional' });
   assert.match(html, /Ficha descriptiva del estudiante/);
   assert.match(html, /descriptive-sheet-institutional/);
   assert.match(html, /Fortalezas/);
@@ -252,14 +252,14 @@ test('buildDescriptiveSheetHtml genera el formato completo con escape HTML, tema
   assert.match(html, /En el aula/);
   assert.match(html, /En casa/);
   assert.match(html, /Nombre y firma del docente/);
-  assert.match(html, /Nombre y firma de la madre, padre o tutor/);
+  assert.match(html, /Nombre y firma del Director\(a\)/);
   assert.match(html, /Dir\. Elena/);
+  assert.doesNotMatch(html, /madre, padre o tutor/);
   assert.ok(!html.includes('<img') && !html.includes('<script>'));
   assert.ok(html.includes('&lt;img') && html.includes('&lt;script&gt;'));
 
-  const agendaHtml = c.buildDescriptiveSheetHtml(state.students[0], c.studentDescriptiveSheet('s1'), { style: 'agenda', includeDirector: false });
+  const agendaHtml = c.buildDescriptiveSheetHtml(state.students[0], c.studentDescriptiveSheet('s1'), { style: 'agenda' });
   assert.match(agendaHtml, /descriptive-sheet-agenda/);
-  assert.ok(!agendaHtml.includes('Dir. Elena'));
 
   const batchHtml = c.buildGroupDescriptiveSheetsHtml();
   assert.match(batchHtml, /general-report-page/);
@@ -282,7 +282,11 @@ test('buildDescriptiveSheetHtml genera el formato completo con escape HTML, tema
   assert.doesNotMatch(html, /<header\b/i);
   const viewHtml = c.descriptiveSheetsView();
   assert.doesNotMatch(viewHtml, /<aside\b/i);
-  assert.match(source('styles.css'), /\.ficha-meta-table tbody tr td/);
+  assert.doesNotMatch(viewHtml, /sheet-director/);
+  const stylesSrc = source('styles.css');
+  assert.match(stylesSrc, /\.ficha-meta-table tbody tr td/);
+  assert.match(stylesSrc, /@media screen and \(max-width:900px\)/);
+  assert.match(stylesSrc, /#attendance-print\.descriptive-sheet-print \.ficha-signatures\{[^}]*grid-template-columns:1fr 1fr/);
 });
 
 test('validateBackup acepta FichaDescriptiva válida y rechaza textos o campos inválidos', () => {

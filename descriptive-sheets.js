@@ -4,7 +4,6 @@ let sheetStudentId = '';
 let sheetPeriodId = 'all';
 let sheetSearch = '';
 let sheetStyle = 'institutional';
-let sheetIncludeDirector = false;
 let sheetEditing = false;
 let sheetGroup = '';
 
@@ -307,7 +306,7 @@ async function deleteDescriptiveSheet(studentId) {
   });
 }
 
-function buildDescriptiveSheetHtml(student, sheetData, { style = sheetStyle, includeDirector = sheetIncludeDirector } = {}) {
+function buildDescriptiveSheetHtml(student, sheetData, { style = sheetStyle } = {}) {
   const g = typeof group === 'function' ? group() || {} : {};
   const config = typeof assessment === 'function' ? assessment() : { areas: [] };
   const areas = config.areas || [];
@@ -324,11 +323,8 @@ function buildDescriptiveSheetHtml(student, sheetData, { style = sheetStyle, inc
 
   const signers = [
     [g.teacher || 'Nombre del docente', 'Nombre y firma del docente'],
-    [student?.guardian || 'Nombre de la madre, padre o tutor', 'Nombre y firma de la madre, padre o tutor'],
+    [g.director || 'Nombre del Director(a)', 'Nombre y firma del Director(a)'],
   ];
-  if (includeDirector) {
-    signers.push([g.director || 'Nombre del Director(a)', 'Vo. Bo. Dirección escolar']);
-  }
 
   return `<article class="general-student-report descriptive-sheet ${themeClass}">
     <div class="ficha-header">
@@ -372,18 +368,18 @@ function buildDescriptiveSheetHtml(student, sheetData, { style = sheetStyle, inc
         <div class="ficha-field-item"><strong>En casa</strong><p>${esc(sheetData?.recHome || '—')}</p></div>
       </div>
     </section>
-    <div class="ficha-signatures${includeDirector ? ' is-three' : ''}">
+    <div class="ficha-signatures">
       ${signers.map(([name, role]) => `<div><div class="signature-line"></div><strong>${esc(name)}</strong><p>${esc(role)}</p></div>`).join('')}
     </div>
   </article>`;
 }
 
-function buildGroupDescriptiveSheetsHtml({ style = sheetStyle, includeDirector = sheetIncludeDirector, periodId = sheetPeriodId } = {}) {
+function buildGroupDescriptiveSheetsHtml({ style = sheetStyle, periodId = sheetPeriodId } = {}) {
   const rawList = students();
   const list = typeof filterStudentsByGrade === 'function' ? filterStudentsByGrade(rawList) : rawList;
   return list.map(st => {
     const data = studentDescriptiveSheet(st.id) || generateDescriptiveSheetData(st, { periodId });
-    return `<div class="general-report-page">${buildDescriptiveSheetHtml(st, data, { style, includeDirector })}</div>`;
+    return `<div class="general-report-page">${buildDescriptiveSheetHtml(st, data, { style })}</div>`;
   }).join('');
 }
 
@@ -520,7 +516,6 @@ function descriptiveSheetsView() {
       <option value="institutional" ${sheetStyle === 'institutional' ? 'selected' : ''}>Guinda institucional</option>
       <option value="agenda" ${sheetStyle === 'agenda' ? 'selected' : ''}>Color de mi Agenda</option>
     </select>
-    <label class="check-label report-option"><input type="checkbox" id="sheet-director" ${sheetIncludeDirector ? 'checked' : ''}>Incluir Vo. Bo. Dirección</label>
   </div>`;
 
   const selected = list.find(s => s.id === sheetStudentId) || null;
@@ -595,9 +590,6 @@ document.addEventListener('change', e => {
     render();
   } else if (el.id === 'sheet-style') {
     sheetStyle = el.value;
-    render();
-  } else if (el.id === 'sheet-director') {
-    sheetIncludeDirector = el.checked;
     render();
   }
 });
