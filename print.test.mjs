@@ -195,7 +195,7 @@ test('fitAttendanceToPage y fitGeneralReportPages están centralizados y aplican
 });
 
 test('ningún módulo secundario duplica la creación de iframe para impresión', () => {
-  for (const file of ['attendance.js', 'student-report.js', 'tasks.js', 'birthdays.js', 'diary.js']) {
+  for (const file of ['attendance.js', 'student-report.js', 'tasks.js', 'birthdays.js', 'diary.js', 'descriptive-sheets.js']) {
     const src = source(file);
     assert.doesNotMatch(src, /createElement\(['"]iframe['"]\)/, `${file} no debe crear iframes duplicados`);
   }

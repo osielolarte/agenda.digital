@@ -317,6 +317,7 @@ const driveFieldNames = {
   grades: 'Calificaciones', deliveries: 'Entregas', value: 'Valor', actions: 'Acciones',
   agreements: 'Acuerdos', followup: 'Seguimiento', assessment: 'Configuración de evaluaciones',
   category: 'Categoría', isTask: 'Es pendiente', done: 'Completado', pinned: 'Fijado', grade: 'Grado',
+  strengths: 'Fortalezas', areasOpportunity: 'Áreas de oportunidad', fieldFollowup: 'Seguimiento por campo', recClassroom: 'Recomendaciones en el aula', recHome: 'Recomendaciones en casa', edited: 'Editada manualmente',
 };
 
 function driveFieldValue(field, value) {
