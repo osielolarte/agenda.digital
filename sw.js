@@ -1,15 +1,16 @@
 // Increment the version when changing the offline shell.
 const CACHE_PREFIX = 'agenda-digital-v';
-const CACHE_NAME = `${CACHE_PREFIX}47`;
+const CACHE_NAME = `${CACHE_PREFIX}48`;
 const SCOPE = new URL(self.registration.scope);
 const ASSETS = [
   'index.html', 'styles.css', 'app.js', 'attendance.js', 'evaluations.js',
   'tasks.js', 'print.js', 'export-csv.js', 'birthdays.js', 'sep-calendar.js', 'dashboard.js', 'icon.svg',
-  'manifest.json', 'student-report.js', 'incidents.js', 'diary.js', 'backup-crypto.js',
+  'manifest.json', 'nem-observations.js', 'student-report.js', 'incidents.js', 'diary.js', 'backup-crypto.js',
   'drive-sync-model.js', 'drive-sync-transport.js', 'drive-sync.js', 'icon-192.png', 'icon-512.png',
   'icon-maskable-192.png', 'icon-maskable-512.png'
 ];
 const assetURLs = new Set(ASSETS.map(path => new URL(path, SCOPE).href));
+const lazyAssetURLs = new Set([1, 2, 3, 4, 5, 6].map(n => new URL(`data/nem-observations/grado${n}.json`, SCOPE).href));
 const offlineURL = new URL('index.html', SCOPE).href;
 
 self.addEventListener('install', event => {
@@ -56,7 +57,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (url.search || !assetURLs.has(url.href)) return;
+  if (url.search || (!assetURLs.has(url.href) && !lazyAssetURLs.has(url.href))) return;
   event.respondWith(
     caches.open(CACHE_NAME).then(cache => cache.match(request)).then(cached => cached || fetch(request).then(response => {
       if (response.ok && response.type === 'basic') {

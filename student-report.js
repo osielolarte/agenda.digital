@@ -35,10 +35,43 @@ function studentNotesSection(student,section){
  const text=String(student.notes||'').trim();
  return section('Notas del alumno',text?`<p class="general-report-notes">${esc(text)}</p>`:'<p class="general-report-note">Sin notas registradas para este alumno.</p>');
 }
+function getPeriodFieldObservation(obs,periodId,areaId){
+ const entry=obs?.[periodId];
+ if(!entry||typeof entry!=='object'||Array.isArray(entry))return '';
+ return String(entry[areaId]||'').trim();
+}
+function getPeriodGeneralObservation(obs,periodId){
+ const entry=obs?.[periodId];
+ if(typeof entry==='string')return entry.trim();
+ if(entry&&typeof entry==='object'&&!Array.isArray(entry))return String(entry._general||'').trim();
+ return '';
+}
+function hasStructuredPeriodObservations(obs,config){
+ if(!obs||typeof obs!=='object'||Array.isArray(obs))return false;
+ return (config.periods||[]).some(p=>{
+  const entry=obs[p.id];
+  return Boolean(entry&&typeof entry==='object'&&!Array.isArray(entry)&&(config.areas||[]).some(a=>String(entry[a.id]||'').trim()));
+ });
+}
 function studentPeriodObservationsSection(student,config,section){
  const obs=student?.periodObservations;
  if(!obs||typeof obs!=='object'||Array.isArray(obs))return '';
- const rows=(config.periods||[]).map(p=>[p.name,String(obs[p.id]||'').trim()]).filter(([,text])=>text);
+ const periods=config.periods||[],areas=config.areas||[];
+ if(hasStructuredPeriodObservations(obs,config)){
+  const activePeriods=periods.filter(p=>areas.some(a=>getPeriodFieldObservation(obs,p.id,a.id)));
+  const activeAreas=areas.filter(a=>activePeriods.some(p=>getPeriodFieldObservation(obs,p.id,a.id)));
+  const headers=['Campo formativo',...activePeriods.map(p=>p.name)];
+  const rows=activeAreas.map(a=>[a.name,...activePeriods.map(p=>{
+   const text=getPeriodFieldObservation(obs,p.id,a.id);
+   return `<span class="general-report-wrap-cell">${text?esc(text):'—'}</span>`;
+  })]);
+  const tableHtml=`<div class="general-report-table-wrap"><table class="general-report-table boleta-observations-table"><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr><th scope="row">${esc(row[0])}</th>${row.slice(1).map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const generals=periods.map(p=>[p.name,getPeriodGeneralObservation(obs,p.id)]).filter(([,text])=>text);
+  const generalsHtml=generals.map(([periodName,text])=>`<div class="report-period-observation"><strong>${esc(periodName)}:</strong> <span class="general-report-notes">${esc(text)}</span></div>`).join('');
+  if(!rows.length&&!generals.length)return '';
+  return section('Observaciones y recomendaciones por periodo',(rows.length?tableHtml:'')+generalsHtml);
+ }
+ const rows=periods.map(p=>[p.name,getPeriodGeneralObservation(obs,p.id)]).filter(([,text])=>text);
  if(!rows.length)return '';
  return section('Observaciones y recomendaciones por periodo',rows.map(([periodName,text])=>`<div class="report-period-observation"><strong>${esc(periodName)}:</strong> <span class="general-report-notes">${esc(text)}</span></div>`).join(''));
 }
@@ -60,16 +93,77 @@ function generalReportView(){
 function editPeriodObservationsModal(studentId){
  const student=state.students.find(s=>s.id===studentId);
  if(!student)return;
- const config=assessment(),periods=config.periods||[];
+ const config=assessment(),periods=config.periods||[],areas=config.areas||[];
  if(!periods.length){toast('Configura al menos un periodo en Evaluaciones.');return;}
  const obs=student.periodObservations||{};
- const phrasesHtml=`<div class="observation-phrases" role="group" aria-label="Frases frecuentes"><small>Frases rápidas (clic para insertar):</small><div class="actions">${observationPhrases.map((phrase,i)=>`<button type="button" class="text-button observation-phrase-chip" data-insert-phrase="${i}">${esc(phrase)}</button>`).join('')}</div></div>`;
- const fieldsHtml=`<p>${esc(student.name)}</p>${phrasesHtml}${periods.map(p=>area(p.name,'obs-'+p.id,obs[p.id]||'',false)).join('')}`;
- modal('Observaciones por periodo',fieldsHtml,async f=>{
+ const g=typeof group==='function'?group():null;
+ const nowIso=typeof today==='function'?today():'';
+ let activePeriodId=periods.find(p=>p.start&&p.end&&nowIso>=p.start&&nowIso<=p.end)?.id||periods[0].id;
+ let activeAreaId=areas[0]?.id||'';
+ let activeGrade=typeof nemResolveStudentGrade==='function'?nemResolveStudentGrade(student,g):1;
+ let activeSource='contents';
+ let activeLevel='logrado';
+ let manualLevel=false;
+ let activeQuery='';
+ let currentItems=[];
+
+ const periodTabsHtml=`<div class="nem-obs-tabs" role="tablist" aria-label="Periodos">${periods.map(p=>`<button type="button" role="tab" class="nem-obs-tab" data-obs-period-tab="${esc(p.id)}" aria-selected="${p.id===activePeriodId}">${esc(p.name)}</button>`).join('')}</div>`;
+ const areaTabsHtml=`<div class="nem-obs-tabs nem-obs-areas" role="tablist" aria-label="Campos formativos">${areas.map(a=>`<button type="button" role="tab" class="nem-obs-tab" data-obs-area-tab="${esc(a.id)}" aria-selected="${a.id===activeAreaId}"><span>${esc(a.name)}</span><span class="badge" data-obs-area-score="${esc(a.id)}">—</span><span class="nem-dot" data-obs-area-dot="${esc(a.id)}" hidden>●</span></button>`).join('')}</div>`;
+
+ const panesHtml=periods.map(p=>{
+  const areaPanes=areas.map(a=>{
+   const val=getPeriodFieldObservation(obs,p.id,a.id);
+   const visible=p.id===activePeriodId&&a.id===activeAreaId;
+   return `<div class="nem-obs-pane" data-obs-period="${esc(p.id)}" data-obs-area="${esc(a.id)}" ${visible?'':'hidden'}><div class="nem-obs-editor-head"><strong>${esc(a.name)} · ${esc(p.name)}</strong><small data-obs-count="${esc(p.id)}__${esc(a.id)}">${val.length}/600</small></div><textarea name="obs-${esc(p.id)}__${esc(a.id)}" maxlength="600" placeholder="Escribe o inserta una observación del banco NEM para este campo formativo...">${esc(val)}</textarea><div class="nem-obs-editor-actions"><button type="button" class="text-button" data-obs-clear>Limpiar este campo</button></div></div>`;
+  }).join('');
+  const legacyText=getPeriodGeneralObservation(obs,p.id);
+  const legacyPane=legacyText?`<div class="nem-obs-legacy" data-obs-legacy-period="${esc(p.id)}" ${p.id===activePeriodId?'':'hidden'}><label>Observación general anterior (${esc(p.name)})<textarea name="obs-${esc(p.id)}" maxlength="1000">${esc(legacyText)}</textarea></label></div>`:'';
+  return areaPanes+legacyPane;
+ }).join('');
+
+ const phrasesHtml=`<div id="nem-phrases-box" class="observation-phrases" role="group" aria-label="Frases frecuentes" hidden><small>Frases rápidas (clic para insertar):</small><div class="actions">${observationPhrases.map((phrase,i)=>`<button type="button" class="text-button observation-phrase-chip" data-insert-phrase="${i}">${esc(phrase)}</button>`).join('')}</div></div>`;
+
+ const bankPanelHtml=`<section id="nem-bank-panel" class="nem-obs-bank" aria-label="Banco de observaciones NEM">
+  <div class="nem-bank-head">
+   <div><strong>Banco de observaciones NEM</strong><small id="nem-level-hint">Sugerencia automática según evaluación</small></div>
+   <label class="nem-grade-select">Grado <select id="nem-bank-grade" aria-label="Grado del banco NEM">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===activeGrade?'selected':''}>${n}.º</option>`).join('')}</select></label>
+  </div>
+  <div class="nem-bank-controls">
+   <div class="nem-obs-tabs" role="tablist" aria-label="Fuente de observaciones">
+    <button type="button" role="tab" data-nem-source="contents" aria-selected="true">Contenidos y proyectos</button>
+    <button type="button" role="tab" data-nem-source="skills" aria-selected="false">Habilidades</button>
+    <button type="button" role="tab" data-nem-source="phrases" aria-selected="false">Frases rápidas</button>
+   </div>
+   <div id="nem-filter-row" class="nem-bank-filter-row">
+    <div class="nem-level-pills" role="group" aria-label="Nivel de desempeño">
+     <button type="button" data-nem-level="logrado" aria-pressed="true">Logrado</button>
+     <button type="button" data-nem-level="en-proceso" aria-pressed="false">En proceso</button>
+     <button type="button" data-nem-level="necesita-ayuda" aria-pressed="false">Necesita ayuda</button>
+    </div>
+    <input type="search" id="nem-bank-search" placeholder="Buscar proyecto, contenido o tema..." aria-label="Buscar observaciones NEM">
+    <label class="check-label nem-suggestion-opt"><input type="checkbox" id="nem-include-suggestion" checked>Incluir sugerencia</label>
+   </div>
+  </div>
+  ${phrasesHtml}
+  <div id="nem-bank-results" class="nem-bank-results"><p class="muted">Cargando banco de ${activeGrade}.º grado...</p></div>
+ </section>`;
+
+ const fieldsHtml=`<p class="nem-obs-student">${esc(student.name)}</p>${periodTabsHtml}${areaTabsHtml}<div class="nem-obs-panes">${panesHtml}</div>${bankPanelHtml}`;
+
+ modal('Observaciones por periodo y campo formativo',fieldsHtml,async f=>{
   const next={};
   for(const p of periods){
-   const text=String(f['obs-'+p.id]||'').trim().slice(0,1000);
-   if(text)next[p.id]=text;
+   const areaMap={};
+   for(const a of areas){
+    const text=String(f[`obs-${p.id}__${a.id}`]||'').trim().slice(0,600);
+    if(text)areaMap[a.id]=text;
+   }
+   const general=String(f[`obs-${p.id}`]||'').trim().slice(0,1000);
+   if(Object.keys(areaMap).length){
+    next[p.id]=general?{...areaMap,_general:general}:areaMap;
+   }else if(general){
+    next[p.id]=general;
+   }
   }
   return change(s=>{
    const target=s.students.find(a=>a.id===studentId);
@@ -78,22 +172,195 @@ function editPeriodObservationsModal(studentId){
    else delete target.periodObservations;
   });
  },'Observaciones guardadas');
- const form=$('#form');
- const textareas=Array.from(form?.querySelectorAll?.('textarea')||[]);
- let activeTextarea=textareas[0]||null;
- for(const ta of textareas){
-  ta.maxLength=1000;
-  ta.addEventListener?.('focus',()=>{activeTextarea=ta});
+
+ const dialog=typeof $==='function'?$('#dialog'):null;
+ dialog?.classList?.add?.('group-dialog','nem-obs-dialog');
+ const form=typeof $==='function'?$('#form'):null;
+ if(!form||typeof form.querySelector!=='function')return;
+
+ const getActiveTextarea=()=>form.querySelector(`textarea[name="obs-${activePeriodId}__${activeAreaId}"]`)||form.querySelector(`textarea[name="obs-${activePeriodId}"]`);
+
+ function syncSuggestedLevel(){
+  const score=typeof weightedArea==='function'?weightedArea(studentId,activePeriodId,activeAreaId)?.value:null;
+  const scale=typeof evaluationScale==='function'?evaluationScale(activePeriodId,activeAreaId):(g||{min:5,max:10,pass:6});
+  const suggested=typeof nemSuggestedLevel==='function'?nemSuggestedLevel(score,scale):'logrado';
+  const labels={logrado:'Logrado','en-proceso':'En proceso','necesita-ayuda':'Necesita ayuda'};
+  const hintEl=form.querySelector('#nem-level-hint');
+  if(hintEl){
+   hintEl.textContent=score!==null&&score!==undefined
+    ?`Calificación en el periodo: ${Number(score).toFixed(1)} · Sugerido: ${labels[suggested]}`
+    :'Sin calificación en el periodo · Nivel predeterminado: Logrado';
+  }
+  if(!manualLevel)activeLevel=suggested;
+  for(const btn of form.querySelectorAll('[data-nem-level]')){
+   btn.setAttribute('aria-pressed',String(btn.dataset.nemLevel===activeLevel));
+  }
  }
- form?.addEventListener?.('click',e=>{
+
+ function refreshTabsAndPanes(){
+  for(const btn of form.querySelectorAll('[data-obs-period-tab]')){
+   btn.setAttribute('aria-selected',String(btn.dataset.obsPeriodTab===activePeriodId));
+  }
+  for(const btn of form.querySelectorAll('[data-obs-area-tab]')){
+   const areaId=btn.dataset.obsAreaTab;
+   btn.setAttribute('aria-selected',String(areaId===activeAreaId));
+   const score=typeof weightedArea==='function'?weightedArea(studentId,activePeriodId,areaId)?.value:null;
+   const scoreEl=btn.querySelector('[data-obs-area-score]');
+   if(scoreEl)scoreEl.textContent=score!==null&&score!==undefined?String(Math.round(Number(score))):'—';
+   const ta=form.querySelector(`textarea[name="obs-${activePeriodId}__${areaId}"]`);
+   const dot=btn.querySelector('[data-obs-area-dot]');
+   if(dot)dot.hidden=!String(ta?.value||'').trim();
+  }
+  for(const pane of form.querySelectorAll('.nem-obs-pane')){
+   pane.hidden=!(pane.dataset.obsPeriod===activePeriodId&&pane.dataset.obsArea===activeAreaId);
+  }
+  for(const leg of form.querySelectorAll('.nem-obs-legacy')){
+   leg.hidden=leg.dataset.obsLegacyPeriod!==activePeriodId;
+  }
+  const activeTa=getActiveTextarea();
+  if(activeTa){
+   const countEl=form.querySelector(`[data-obs-count="${activePeriodId}__${activeAreaId}"]`);
+   if(countEl)countEl.textContent=`${activeTa.value.length}/600`;
+  }
+  syncSuggestedLevel();
+ }
+
+ async function refreshBank(){
+  const resultsEl=form.querySelector('#nem-bank-results');
+  const phrasesBox=form.querySelector('#nem-phrases-box');
+  const filterRow=form.querySelector('#nem-filter-row');
+  for(const btn of form.querySelectorAll('[data-nem-source]')){
+   btn.setAttribute('aria-selected',String(btn.dataset.nemSource===activeSource));
+  }
+  if(activeSource==='phrases'){
+   if(phrasesBox)phrasesBox.hidden=false;
+   if(filterRow)filterRow.hidden=true;
+   if(resultsEl)resultsEl.hidden=true;
+   return;
+  }
+  if(phrasesBox)phrasesBox.hidden=true;
+  if(filterRow)filterRow.hidden=false;
+  if(resultsEl)resultsEl.hidden=false;
+  if(!resultsEl||typeof loadNemObservationBank!=='function')return;
+  try{
+   const bank=await loadNemObservationBank(activeGrade);
+   const areaObj=areas.find(a=>a.id===activeAreaId);
+   const fieldName=areaObj?.name||'';
+   let items=searchNemObservations(bank,{field:fieldName,source:activeSource,query:activeQuery,level:activeLevel});
+   if(!items.length&&fieldName){
+    items=searchNemObservations(bank,{field:'',source:activeSource,query:activeQuery,level:activeLevel});
+   }
+   currentItems=items.slice(0,40);
+   if(!currentItems.length){
+    resultsEl.innerHTML='<p class="muted">Sin observaciones que coincidan con la búsqueda.</p>';
+    return;
+   }
+   resultsEl.innerHTML=currentItems.map((item,idx)=>{
+    const meta=item.kind==='skill'
+     ?`<span class="badge">${esc(item.categoryLabel)}</span>`
+     :(item.projects.length?`<small class="nem-project-tags">${esc(item.projects.slice(0,2).join(' · '))}</small>`:'');
+    return `<article class="nem-bank-item">
+     <div class="nem-bank-item-body">
+      <div class="nem-bank-item-head"><strong>${esc(item.title)}</strong>${meta}</div>
+      <p>${esc(item.observation)}</p>
+      ${item.suggestion?`<small class="nem-bank-suggestion">Sugerencia: ${esc(item.suggestion)}</small>`:''}
+     </div>
+     <button type="button" class="primary" data-nem-insert="${idx}">+ Insertar</button>
+    </article>`;
+   }).join('');
+  }catch{
+   resultsEl.innerHTML='<p class="muted">No se pudo cargar el banco de este grado. Verifica tu conexión la primera vez para guardarlo sin conexión.</p>';
+  }
+ }
+
+ function insertIntoActive(text){
+  const ta=getActiveTextarea();
+  if(!ta||!text)return;
+  const max=Number(ta.maxLength)||600;
+  const current=ta.value.trim();
+  const combined=current?`${current} ${text}`:text;
+  if(combined.length>max){
+   ta.value=combined.slice(0,max);
+   toast(`Texto ajustado al límite de ${max} caracteres.`);
+  }else{
+   ta.value=combined;
+  }
+  refreshTabsAndPanes();
+  ta.focus();
+ }
+
+ form.oninput=e=>{
+  if(e.target.id==='nem-bank-search'){
+   activeQuery=e.target.value;
+   refreshBank();
+  }else if(e.target.name?.startsWith('obs-')){
+   refreshTabsAndPanes();
+  }
+ };
+
+ form.onchange=e=>{
+  if(e.target.id==='nem-bank-grade'){
+   activeGrade=Number(e.target.value)||1;
+   refreshBank();
+  }
+ };
+
+ form.onclick=e=>{
+  const periodBtn=e.target.closest?.('[data-obs-period-tab]');
+  if(periodBtn){
+   activePeriodId=periodBtn.dataset.obsPeriodTab;
+   manualLevel=false;
+   refreshTabsAndPanes();
+   refreshBank();
+   return;
+  }
+  const areaBtn=e.target.closest?.('[data-obs-area-tab]');
+  if(areaBtn){
+   activeAreaId=areaBtn.dataset.obsAreaTab;
+   manualLevel=false;
+   refreshTabsAndPanes();
+   refreshBank();
+   return;
+  }
+  const srcBtn=e.target.closest?.('[data-nem-source]');
+  if(srcBtn){
+   activeSource=srcBtn.dataset.nemSource;
+   refreshBank();
+   return;
+  }
+  const lvBtn=e.target.closest?.('[data-nem-level]');
+  if(lvBtn){
+   activeLevel=lvBtn.dataset.nemLevel;
+   manualLevel=true;
+   syncSuggestedLevel();
+   refreshBank();
+   return;
+  }
+  if(e.target.closest?.('[data-obs-clear]')){
+   const ta=getActiveTextarea();
+   if(ta){ta.value='';refreshTabsAndPanes();ta.focus();}
+   return;
+  }
+  const insertBtn=e.target.closest?.('[data-nem-insert]');
+  if(insertBtn){
+   const item=currentItems[Number(insertBtn.dataset.nemInsert)];
+   if(!item)return;
+   const includeSuggestion=form.querySelector('#nem-include-suggestion')?.checked!==false;
+   const text=typeof formatNemInsertion==='function'
+    ?formatNemInsertion({observation:item.observation,suggestion:item.suggestion,includeSuggestion})
+    :item.observation;
+   insertIntoActive(text);
+   return;
+  }
   const chip=e.target.closest?.('[data-insert-phrase]');
-  if(!chip||!activeTextarea)return;
-  const phrase=observationPhrases[Number(chip.dataset.insertPhrase)]||'';
-  if(!phrase)return;
-  const current=activeTextarea.value.trim();
-  activeTextarea.value=current?`${current} ${phrase}`:phrase;
-  activeTextarea.focus();
- });
+  if(chip){
+   const phrase=observationPhrases[Number(chip.dataset.insertPhrase)]||'';
+   insertIntoActive(phrase);
+  }
+ };
+
+ refreshTabsAndPanes();
+ refreshBank();
 }
 function buildGroupStudentReportsHtml({includeIncidents=false,includeNotes=false,includeInactive=false,includeObservations=true,includeTutorSignature=true}={}){
  return students(includeInactive).map(student=>`<div class="general-report-page">${generalStudentReport(student,{includeIncidents,includeNotes,includeObservations,includeTutorSignature})}</div>`).join('');

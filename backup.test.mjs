@@ -107,10 +107,20 @@ test('acepta y valida periodObservations en alumnos del respaldo',()=>{
  const restored=restore(valid);
  assert.equal(restored.students[0].periodObservations.p1,'Buen desempeño en lectura.');
 
+ const structured=backup();
+ structured.students[0].periodObservations={
+  p1:{'area-inicial-1':'Narra con claridad.','area-inicial-2':'Resuelve sumas y restas.'},
+  p2:{_general:'Asistencia constante.'},
+ };
+ const restoredStructured=restore(structured);
+ assert.equal(restoredStructured.students[0].periodObservations.p1['area-inicial-1'],'Narra con claridad.');
+
  for(const bad of [
   ['texto'],
   {p1:123},
   {p1:'x'.repeat(1001)},
+  {p1:{a1:123}},
+  {p1:{a1:'x'.repeat(1001)}},
  ]){
   const broken=backup();
   broken.students[0].periodObservations=bad;
