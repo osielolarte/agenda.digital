@@ -331,10 +331,10 @@ function buildDescriptiveSheetHtml(student, sheetData, { style = sheetStyle, inc
   }
 
   return `<article class="general-student-report descriptive-sheet ${themeClass}">
-    <header class="ficha-header">
+    <div class="ficha-header">
       <h1>Ficha descriptiva del estudiante</h1>
       <div class="ficha-divider"></div>
-    </header>
+    </div>
     <table class="ficha-meta-table">
       <tbody>
         <tr>
@@ -578,7 +578,7 @@ function descriptiveSheetsView() {
     }
   }
 
-  return `${heading}${gradeBar}${toolbar}<div class="ficha-workspace"><aside class="panel ficha-student-list" aria-label="Lista de alumnos">${studentCards}</aside><section class="ficha-preview-panel">${rightMarkup}</section></div>`;
+  return `${heading}${gradeBar}${toolbar}<div class="ficha-workspace"><div class="panel ficha-student-list" role="region" aria-label="Lista de alumnos">${studentCards}</div><section class="ficha-preview-panel">${rightMarkup}</section></div>`;
 }
 
 document.addEventListener('input', e => {

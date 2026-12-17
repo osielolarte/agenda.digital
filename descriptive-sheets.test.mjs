@@ -278,6 +278,11 @@ test('buildDescriptiveSheetHtml genera el formato completo con escape HTML, tema
   const csv = c.buildCsv(csvData.headers, csvData.rows);
   assert.match(csv, /'=Ana /);
   assert.match(csv, /'=Oportunidad de mejora/);
+
+  assert.doesNotMatch(html, /<header\b/i);
+  const viewHtml = c.descriptiveSheetsView();
+  assert.doesNotMatch(viewHtml, /<aside\b/i);
+  assert.match(source('styles.css'), /\.ficha-meta-table tbody tr td/);
 });
 
 test('validateBackup acepta FichaDescriptiva válida y rechaza textos o campos inválidos', () => {

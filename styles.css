@@ -479,6 +479,7 @@ dialog.nem-obs-dialog{width:min(94vw,820px);max-width:820px}
 .ficha-student-btn strong{display:block;font-size:.88rem;color:var(--agenda-text)}
 .ficha-student-btn small{display:block;font-size:.76rem;color:var(--agenda-muted);margin-top:2px}
 .ficha-preview-panel{min-width:0;display:grid;gap:12px}
+.ficha-sheet-frame{min-width:0;width:100%}
 .ficha-preview-actions{margin:0}
 .ficha-editor-form h3{margin:16px 0 8px;font-size:.95rem;color:var(--agenda-primary)}
 .ficha-editor-grid,.ficha-editor-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -486,11 +487,11 @@ dialog.nem-obs-dialog{width:min(94vw,820px);max-width:820px}
 .descriptive-sheet-institutional{--ficha-accent:#6b0f2b;--ficha-tint:#f3dce3;--ficha-border:#8c6d77;--ficha-ink:#1f1f1f}
 .descriptive-sheet-agenda{--ficha-accent:var(--agenda-primary);--ficha-tint:var(--agenda-soft);--ficha-border:var(--agenda-border);--ficha-ink:#1f1f1f}
 .descriptive-sheet{background:#fff;color:var(--ficha-ink);padding:24px 26px}
-.ficha-header{text-align:center;margin-bottom:14px}
+.ficha-header{display:block;text-align:center;margin-bottom:14px}
 .ficha-header h1{margin:0;font-size:24px;color:var(--ficha-accent);letter-spacing:-.3px}
 .ficha-divider{height:3px;background:var(--ficha-accent);margin-top:8px}
 .ficha-meta-table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:12px;table-layout:fixed}
-.ficha-meta-table td{border:1px solid var(--ficha-border);padding:7px 10px;color:var(--ficha-ink);overflow-wrap:anywhere}
+.ficha-meta-table tbody tr td{border:1px solid var(--ficha-border);padding:7px 10px;color:var(--ficha-ink);overflow-wrap:anywhere}
 .ficha-duo{display:grid;grid-template-columns:1fr 1fr;margin-bottom:14px;border:1px solid var(--ficha-border)}
 .ficha-col+.ficha-col{border-left:1px solid var(--ficha-border)}
 .ficha-col-head{background:var(--ficha-accent);color:#fff;font-weight:700;text-align:center;padding:7px 10px;font-size:13px}
